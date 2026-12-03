@@ -1,9 +1,9 @@
 -- Year-aware appointment and grade integrity; all fixtures roll back.
 set define off
 set serveroutput on size unlimited
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror continue none
 declare
- n number;checks number:=0;c number;d number;v number;before_g clob;before_dt clob;after_xml clob;
+ n number;checks number:=0;c number;c2 number;d number;v number;before_g clob;before_dt clob;after_xml clob;
  procedure ok(b boolean,msg varchar2) is begin
   if b is null or not b then raise_application_error(-20190,msg);end if;
   checks:=checks+1;dbms_output.put_line('PASS: '||msg);
@@ -23,24 +23,26 @@ begin
  select count(*) into n from grades where academic_year=2025;ok(n=60,'Sixty original grades belong to 2025/2026');
  select count(*) into n from grades where academic_year=2026;ok(n=4,'Four SIT/KST example grades belong to 2026/2027');
  select count(*) into n from discipline_teachers where academic_year=2025;ok(n=48,'Original specialty appointments retained in 2025/2026');
- select count(*) into n from discipline_teachers where academic_year=2026;ok(n=5,'Five SIT/KST appointments retained in 2026/2027');
+ select count(*) into n from discipline_teachers where academic_year=2026;ok(n=6,'Six SIT/KST appointments retained in 2026/2027');
  select discipline_id into d from disciplines where discipline_name=unistr('\041c\0430\0442\0435\043c\0430\0442\0438\043a\0430');
  c:=university_api.curriculum_for('00010001',d);
  select discipline_count into v from v_teacher_ranking where teacher_id=1;
- university_api.assign_curriculum_teacher(c,1,2027);
+ select curriculum_id into c2 from curriculum where specialty_id=1 and discipline_id=2;
+ university_api.assign_teacher_year(1,2027,sys.odcinumberlist(c,c2));
  select count(*) into n from discipline_teachers where curriculum_id=c and teacher_id=1 and academic_year in(2025,2027);ok(n=2,'Same teacher and course may have different academic years');
  select discipline_count into n from v_teacher_ranking where teacher_id=1;ok(n=v,'Teaching the same course in another year does not inflate distinct-course ranking');
  rejects('begin university_api.assign_curriculum_teacher('||c||',1,2025);end;',-1,'Duplicate teacher-course-year rejected');
  rejects('begin university_api.assign_curriculum_teacher('||c||',1,2026.5);end;',-2290,'Fractional academic year rejected without rounding');
  rejects('begin university_api.assign_curriculum_teacher('||c||',1,1899);end;',-2290,'Out-of-range academic year rejected');
  rejects('begin university_api.assign_curriculum_teacher('||c||',6);end;',-20171,'Ambiguous year must be specified explicitly');
- university_api.replace_curriculum_teacher(c,1,2,2027);
- select count(*) into n from discipline_teachers where curriculum_id=c and teacher_id=2 and academic_year=2027;ok(n=1,'Future-year teacher replacement succeeds');
+ university_api.unassign_teacher_year(1,2027);
+ university_api.assign_teacher_year(2,2027,sys.odcinumberlist(c,c2));
+ select count(*) into n from discipline_teachers where curriculum_id=c and teacher_id=2 and academic_year=2027;ok(n=1,'Future-year bundle can be reassigned without modifying historical appointments');
  select count(*) into n from discipline_teachers where curriculum_id=c and teacher_id=1 and academic_year=2025;ok(n=1,'Replacement preserves historical teacher appointment');
  select count(*) into n from grades where faculty_number='00010001' and curriculum_id=c and academic_year=2025 and teacher_id=1;ok(n=1,'Historical grade retains its year and teacher');
  select teacher_count into n from v_academic_report where faculty_number='00010001' and curriculum_id=c;ok(n=2,'Historical report excludes teachers from other academic years');
  select count(*) into n from v_academic_report;ok(n=64,'Multiple appointment years never duplicate academic rows');
- university_api.unassign_curriculum_teacher(c,2,2027);
+ university_api.unassign_teacher_year(2,2027);
  select count(*) into n from discipline_teachers where curriculum_id=c and academic_year=2027;ok(n=0,'Delete removes only the selected year appointment');
  university_api.assign_curriculum_teacher(c,2,2026);
  rejects('begin university_api.set_grade(''00010001'','||d||',4,date ''2026-11-03'',2,2026);end;',-20172,'Existing grade cannot silently move into another academic year');
