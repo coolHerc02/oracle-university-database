@@ -18,7 +18,7 @@ public class CheckConcurrentWrites {
         }
     }
     private static void update(Connection c, int value) throws SQLException {
-        try (CallableStatement s = c.prepareCall("begin grade_upd('00010001',1,?,date '2026-06-15'); end;")) {
+        try (CallableStatement s = c.prepareCall("begin grade_upd('00010001',1,?,date '2026-06-15',2025,1); end;")) {
             s.setInt(1, value);
             s.execute();
         }
