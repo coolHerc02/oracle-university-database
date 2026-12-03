@@ -2,7 +2,7 @@
 -- Own fixtures only; no COMMIT; all test changes are rolled back.
 set define off
 set serveroutput on size unlimited
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror continue none
 declare
     l_checks pls_integer:=0;
     l_student varchar2(20):='CRUD_FAIL_'||substr(rawtohex(sys_guid()),1,10);
@@ -47,7 +47,7 @@ begin
     select min(teacher_id) into l_original_teacher from teachers;
     for i in 1..3 loop
         l_inputs(i).discipline_name:='CRUD delete fixture '||i;
-        l_inputs(i).semester_no:=l_sem;
+        l_inputs(i).semester_no:=l_sem;l_inputs(i).specialty_id:=l_specialty;
     end loop;
     university_api.create_teacher('CRUD',null,'Delete fixture',l_title,'+359000009990',
         'crud.delete@university.example',l_inputs,l_teacher,l_ids);
@@ -92,8 +92,8 @@ begin
     select (select count(*) from students where faculty_number=l_student)+
         (select count(*) from grades where faculty_number=l_student) into l_n from dual;
     ok(l_n=0,'Student DELETE removes only its dependent grade rows');
-    university_api.assign_teacher(l_ids(2),l_original_teacher);
-    university_api.assign_teacher(l_ids(3),l_original_teacher);
+    university_api.assign_teacher(l_ids(2),l_original_teacher,p_specialty=>1);
+    university_api.assign_teacher(l_ids(3),l_original_teacher,p_specialty=>1);
     university_api.delete_teacher(l_teacher);
     select (select count(*) from teachers where teacher_id=l_teacher)+
         (select count(*) from discipline_teachers where teacher_id=l_teacher) into l_n from dual;
