@@ -1,7 +1,7 @@
-PASS 1: Fifty-three specialty-scoped teaching assignments
+PASS 1: Fifty-four specialty-scoped teaching assignments
 PASS 2: Discipline no longer contains a single-teacher column
 PASS 3: Composite assignment PK has ordered curriculum and teacher columns
-PASS 4: Seven curriculum entries have multiple teachers
+PASS 4: Eight curriculum entries have multiple teachers
 PASS 5: Every curriculum entry has at least one teacher
 PASS 6: Every teacher leads at least two distinct disciplines
 PASS 7: Student average remains six
@@ -45,7 +45,7 @@ PASS 38: Discipline metadata update preserves all its teachers
 PASS 39: Teacher list safely exceeds VARCHAR2/LISTAGG limit
 PASS 40: Many teachers still leave four academic rows and average six
 PASS 41: Write guard reset after successes and failures
-PASS 42: Rollback restores fifty-three assignments
+PASS 42: Rollback restores fifty-four assignments
 PASS 43: Rollback restores six teachers
 PASS 44: Rollback restores fifteen disciplines
 PASS 45: Rollback preserves sixty-four grades
