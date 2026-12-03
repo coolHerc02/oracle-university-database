@@ -1,58 +1,25 @@
-
-Savepoint created.
-
+Операционни системи | Компютърни науки | semester=3 |
+teacher4@university.example | 2030/2031
+Компютърни мрежи | Компютърни науки | semester=4 | teacher4@university.example |
+2030/2031
+Student: 00010001 Александър Иванов Петров
+Specialty: Компютърни науки; I курс
+Email: student1@university.example
+Average: 6.00
+Semester 1: Английски език | grade 6 Отличен | 2026-06-12 | academic year
+2025/2026
+Graded by: асистент Анна Димитрова Колева | +359000000006 |
+teacher6@university.example
+Semester 1: Математика | grade 6 Отличен | 2026-06-10 | academic year 2025/2026
+Graded by: професор Петър Иванов Николов | +359000000001 |
+teacher1@university.example
+Semester 2: Алгоритми | grade 6 Отличен | 2026-06-11 | academic year 2025/2026
+Graded by: професор Петър Иванов Николов | +359000000001 |
+teacher1@university.example
+Semester 2: Дискретна математика | grade 6 Отличен | 2026-06-13 | academic year
+2025/2026
+Graded by: професор Петър Иванов Николов | +359000000001 |
+teacher1@university.example
+ACADEMIC_YEAR_DEMO_ROLLED_BACK
 
 PL/SQL procedure successfully completed.
-
-HISTORICAL_AND_NEW_YEAR_APPOINTMENTS
-
-DISCIPLINE_NAME
---------------------------------------------------------------------------------
-SPECIALTY_NAME
---------------------------------------------------------------------------------
-SEMESTER_NO TEACHER_ID ACADEMIC_YE
------------ ---------- -----------
-Операционни системи
-Компютърни науки
-	  3	     3 2025/2026
-
-Операционни системи
-Компютърни науки
-	  3	     4 2026/2027
-
-DISCIPLINE_NAME
---------------------------------------------------------------------------------
-SPECIALTY_NAME
---------------------------------------------------------------------------------
-SEMESTER_NO TEACHER_ID ACADEMIC_YE
------------ ---------- -----------
-
-
-HISTORICAL_GRADES_KEEP_THEIR_YEAR_AND_TEACHER
-
-FACULTY_NUMBER
---------------------------------------------------------------------------------
-DISCIPLINE_NAME
---------------------------------------------------------------------------------
-GRADE_VALUE ACADEMIC_YE GRADING_TEACHER_ID
------------ ----------- ------------------
-00010007
-Операционни системи
-	  5 2025/2026			 3
-
-00010010
-Операционни системи
-	  5 2025/2026			 3
-
-FACULTY_NUMBER
---------------------------------------------------------------------------------
-DISCIPLINE_NAME
---------------------------------------------------------------------------------
-GRADE_VALUE ACADEMIC_YE GRADING_TEACHER_ID
------------ ----------- ------------------
-
-
-
-Rollback complete.
-
-ACADEMIC_YEAR_DEMO_ROLLED_BACK
