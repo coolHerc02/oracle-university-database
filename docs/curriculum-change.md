@@ -31,7 +31,7 @@ replace_curriculum_teacher / unassign_curriculum_teacher с изрично curri
 set_curriculum_grade приема конкретен учебен план и проверява специалността на студента.
 Преподавателският TEACHER_GRADING приема студент и каталожна дисциплина и извежда учебния план от специалността на студента.
 
-Старите учебни assign_teacher / replace_teacher / unassign_teacher и create_teacher_for_disciplines са административни помощници за първия учебен план на дисциплината (най-малък curriculum_id).
+Старите учебни assign_teacher / replace_teacher / unassign_teacher и create_teacher_for_disciplines изискват p_specialty при повече от един учебен план. Неоднозначен избор се отказва с ORA-20173; няма избор по най-малък ID.
 Те не дават глобално назначение за всички специалности. За реална промяна на назначенията предпочитай методите с изрично curriculum_id.
 update_discipline променя само наименованието; подаден semester_no се отказва с ORA-20143. Семестърът се редактира чрез update_curriculum.
 
