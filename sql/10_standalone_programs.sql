@@ -14,10 +14,11 @@ create or replace procedure student_ins(
  p_first students.first_name%type, p_middle students.middle_name%type, p_last students.last_name%type,
  p_specialty students.specialty_id%type, p_year students.study_year_no%type, p_email students.email%type,
  p_discipline1 disciplines.discipline_id%type, p_grade1 grades.grade_value%type, p_date1 grades.grade_date%type,
- p_discipline2 disciplines.discipline_id%type, p_grade2 grades.grade_value%type, p_date2 grades.grade_date%type,p_academic_year number default null
+ p_discipline2 disciplines.discipline_id%type, p_grade2 grades.grade_value%type, p_date2 grades.grade_date%type,p_academic_year number default null,p_teacher1 number default null,p_teacher2 number default null
 ) as
  l_grades university_api.t_grade_list;
 begin
+ l_grades(1).teacher_id:=p_teacher1;l_grades(2).teacher_id:=p_teacher2;
  l_grades(1).discipline_id:=p_discipline1; l_grades(1).grade_value:=p_grade1; l_grades(1).grade_date:=p_date1;l_grades(1).academic_year:=p_academic_year;
  l_grades(2).discipline_id:=p_discipline2; l_grades(2).grade_value:=p_grade2; l_grades(2).grade_date:=p_date2;l_grades(2).academic_year:=p_academic_year;
  university_api.create_student(p_number,p_first,p_middle,p_last,p_specialty,p_year,p_email,l_grades);
@@ -38,11 +39,12 @@ create or replace procedure teacher_ins(
  p_name1 disciplines.discipline_name%type, p_semester1 curriculum.semester_no%type,
  p_name2 disciplines.discipline_name%type, p_semester2 curriculum.semester_no%type,
  p_teacher_id out teachers.teacher_id%type,
- p_discipline1 out disciplines.discipline_id%type, p_discipline2 out disciplines.discipline_id%type,p_academic_year number default null
+ p_discipline1 out disciplines.discipline_id%type, p_discipline2 out disciplines.discipline_id%type,p_academic_year number default null,p_specialty number default null
 ) as
  l_disciplines university_api.t_discipline_list;
  l_ids sys.odcinumberlist;
 begin
+ l_disciplines(1).specialty_id:=p_specialty;l_disciplines(2).specialty_id:=p_specialty;
  l_disciplines(1).discipline_name:=p_name1; l_disciplines(1).semester_no:=p_semester1;l_disciplines(1).academic_year:=p_academic_year;
  l_disciplines(2).discipline_name:=p_name2; l_disciplines(2).semester_no:=p_semester2;l_disciplines(2).academic_year:=p_academic_year;
  university_api.create_teacher(p_first,p_middle,p_last,p_title,p_phone,p_email,l_disciplines,p_teacher_id,l_ids);
@@ -60,10 +62,10 @@ end;
 /
 create or replace procedure discipline_ins(
  p_name disciplines.discipline_name%type, p_semester curriculum.semester_no%type,
- p_teacher teachers.teacher_id%type, p_id out disciplines.discipline_id%type,p_academic_year number default null
+ p_teacher teachers.teacher_id%type, p_id out disciplines.discipline_id%type,p_academic_year number default null,p_specialty number default null
 ) as
 begin
- university_api.add_discipline(p_name,p_semester,p_teacher,p_id,p_academic_year);
+ university_api.add_discipline(p_name,p_semester,p_teacher,p_id,p_academic_year,p_specialty);
 end;
 /
 create or replace procedure discipline_upd(
@@ -78,7 +80,7 @@ end;
 -- Acquire the same writer locks before checking existence to avoid races.
 create or replace procedure grade_ins(
  p_number grades.faculty_number%type, p_discipline disciplines.discipline_id%type,
- p_grade grades.grade_value%type, p_date grades.grade_date%type, p_academic_year number default null
+ p_grade grades.grade_value%type, p_date grades.grade_date%type, p_academic_year number default null,p_teacher number default null
 ) as
  l_count number;
 begin
@@ -86,7 +88,7 @@ begin
  lock table students, teachers, disciplines, curriculum, discipline_teachers, grades in exclusive mode nowait;
  select count(*) into l_count from grades where faculty_number=p_number and curriculum_id=university_api.curriculum_for(p_number,p_discipline);
  if l_count<>0 then raise_application_error(-20061,'Grade already exists; use GRADE_UPD.'); end if;
- university_api.set_grade(p_number,p_discipline,p_grade,p_date,p_academic_year=>p_academic_year);
+ university_api.set_grade(p_number,p_discipline,p_grade,p_date,p_teacher,p_academic_year);
 exception when others then
  rollback to grade_procedure_change;
  raise;
@@ -94,7 +96,7 @@ end;
 /
 create or replace procedure grade_upd(
  p_number grades.faculty_number%type, p_discipline disciplines.discipline_id%type,
- p_grade grades.grade_value%type, p_date grades.grade_date%type, p_academic_year number default null
+ p_grade grades.grade_value%type, p_date grades.grade_date%type, p_academic_year number default null,p_teacher number default null
 ) as
  l_count number;
 begin
@@ -102,7 +104,7 @@ begin
  lock table students, teachers, disciplines, curriculum, discipline_teachers, grades in exclusive mode nowait;
  select count(*) into l_count from grades where faculty_number=p_number and curriculum_id=university_api.curriculum_for(p_number,p_discipline);
  if l_count=0 then raise_application_error(-20062,'Grade does not exist; use GRADE_INS.'); end if;
- university_api.set_grade(p_number,p_discipline,p_grade,p_date,p_academic_year=>p_academic_year);
+ university_api.set_grade(p_number,p_discipline,p_grade,p_date,p_teacher,p_academic_year);
 exception when others then
  rollback to grade_procedure_change;
  raise;
@@ -189,16 +191,19 @@ begin
  dbms_output.put_line('Discipline matches: '||l_count);
 end;
 /
-create or replace procedure teacher_disciplines(p_teacher teachers.teacher_id%type) as
+-- Search by meaningful contact information; no surrogate ID in the filter/output.
+create or replace procedure teacher_disciplines(p_email teachers.email%type) as
  cursor cur_disciplines is
   select d.discipline_name,sp.specialty_name,c.semester_no,dt.academic_year
-  from disciplines d join curriculum c on c.discipline_id=d.discipline_id join discipline_teachers dt on dt.curriculum_id=c.curriculum_id
-  join specialties sp on sp.specialty_id=c.specialty_id
-  where dt.teacher_id=p_teacher order by sp.specialty_name,c.semester_no,d.discipline_name,dt.academic_year;
+  from disciplines d join curriculum c on c.discipline_id=d.discipline_id
+  join discipline_teachers dt on dt.curriculum_id=c.curriculum_id
+  join specialties sp on sp.specialty_id=c.specialty_id join teachers t on t.teacher_id=dt.teacher_id
+  where upper(t.email)=upper(trim(p_email)) order by sp.specialty_name,c.semester_no,d.discipline_name,dt.academic_year;
  l_exists number;
 begin
- select count(*) into l_exists from teachers where teacher_id=p_teacher;
- if l_exists=0 then raise_application_error(-20045,'Teacher not found.'); end if;
+ select count(*) into l_exists from teachers where upper(email)=upper(trim(p_email));
+ if l_exists=0 then raise_application_error(-20045,'Teacher not found.');end if;
+ if l_exists>1 then raise_application_error(-20177,'Teacher email is ambiguous. Correct contact data.');end if;
  for r in cur_disciplines loop
   dbms_output.put_line(r.discipline_name||' | semester '||r.semester_no||' | '||r.specialty_name||' | academic year '||r.academic_year||'/'||(r.academic_year+1));
  end loop;
@@ -225,7 +230,7 @@ after insert on grades
 for each row
 begin
  dbms_output.put_line('AFTER INSERT: student='||:new.faculty_number||
-  ', academic_year='||:new.academic_year||', curriculum='||:new.curriculum_id||', grade='||:new.grade_value||' (transaction pending)');
+  ', academic_year='||:new.academic_year||', grade='||:new.grade_value||' (transaction pending)');
 end;
 /
 
