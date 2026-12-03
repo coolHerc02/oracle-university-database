@@ -224,12 +224,13 @@ ROW|discipline_name=SQL програмиране | specialty_name=Софтуер
 ROW|discipline_name=Компютърни мрежи | specialty_name=Софтуерно инженерство | semester_no=4 | teacher_name=Иван Колев Димитров | title_name=главен асистент | phone=+359000000003 | email=teacher3@university.example | academic_year=2025 | academic_year_label=2025/2026
 ROW|discipline_name=Софтуерно инженерство | specialty_name=Софтуерно инженерство | semester_no=5 | teacher_name=Георги Тодоров Петров | title_name=професор | phone=+359000000005 | email=teacher5@university.example | academic_year=2025 | academic_year_label=2025/2026
 ROW|discipline_name=Уеб технологии | specialty_name=Софтуерно инженерство | semester_no=6 | teacher_name=Георги Тодоров Петров | title_name=професор | phone=+359000000005 | email=teacher5@university.example | academic_year=2025 | academic_year_label=2025/2026
+ROW|discipline_name=Математика | specialty_name=КСТ | semester_no=1 | teacher_name=Мария Петрова Георгиева | title_name=доцент | phone=+359000000002 | email=teacher2@university.example | academic_year=2026 | academic_year_label=2026/2027
 ROW|discipline_name=Математика | specialty_name=КСТ | semester_no=1 | teacher_name=Петър Иванов Николов | title_name=професор | phone=+359000000001 | email=teacher1@university.example | academic_year=2026 | academic_year_label=2026/2027
 ROW|discipline_name=СА | specialty_name=КСТ | semester_no=4 | teacher_name=Мария Петрова Георгиева | title_name=доцент | phone=+359000000002 | email=teacher2@university.example | academic_year=2026 | academic_year_label=2026/2027
 ROW|discipline_name=СА | specialty_name=КСТ | semester_no=4 | teacher_name=Петър Иванов Николов | title_name=професор | phone=+359000000001 | email=teacher1@university.example | academic_year=2026 | academic_year_label=2026/2027
 ROW|discipline_name=Математика | specialty_name=СИТ | semester_no=1 | teacher_name=Петър Иванов Николов | title_name=професор | phone=+359000000001 | email=teacher1@university.example | academic_year=2026 | academic_year_label=2026/2027
 ROW|discipline_name=СА | specialty_name=СИТ | semester_no=6 | teacher_name=Петър Иванов Николов | title_name=професор | phone=+359000000001 | email=teacher1@university.example | academic_year=2026 | academic_year_label=2026/2027
-ROWS|DISCIPLINE_TEACHERS|53
+ROWS|DISCIPLINE_TEACHERS|54
 
 PL/SQL procedure successfully completed.
 
@@ -437,12 +438,13 @@ PL/SQL procedure successfully completed.
 
 FILTERED_DISCIPLINE_TEACHERS
 LIST|DISCIPLINE_TEACHERS
+ROW|discipline_name=Математика | specialty_name=КСТ | semester_no=1 | teacher_name=Мария Петрова Георгиева | title_name=доцент | phone=+359000000002 | email=teacher2@university.example | academic_year=2026 | academic_year_label=2026/2027
 ROW|discipline_name=Математика | specialty_name=КСТ | semester_no=1 | teacher_name=Петър Иванов Николов | title_name=професор | phone=+359000000001 | email=teacher1@university.example | academic_year=2026 | academic_year_label=2026/2027
 ROW|discipline_name=СА | specialty_name=КСТ | semester_no=4 | teacher_name=Мария Петрова Георгиева | title_name=доцент | phone=+359000000002 | email=teacher2@university.example | academic_year=2026 | academic_year_label=2026/2027
 ROW|discipline_name=СА | specialty_name=КСТ | semester_no=4 | teacher_name=Петър Иванов Николов | title_name=професор | phone=+359000000001 | email=teacher1@university.example | academic_year=2026 | academic_year_label=2026/2027
 ROW|discipline_name=Математика | specialty_name=СИТ | semester_no=1 | teacher_name=Петър Иванов Николов | title_name=професор | phone=+359000000001 | email=teacher1@university.example | academic_year=2026 | academic_year_label=2026/2027
 ROW|discipline_name=СА | specialty_name=СИТ | semester_no=6 | teacher_name=Петър Иванов Николов | title_name=професор | phone=+359000000001 | email=teacher1@university.example | academic_year=2026 | academic_year_label=2026/2027
-ROWS|DISCIPLINE_TEACHERS|5
+ROWS|DISCIPLINE_TEACHERS|6
 
 PL/SQL procedure successfully completed.
 
