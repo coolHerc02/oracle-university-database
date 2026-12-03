@@ -1,0 +1,12 @@
+PASS: ACADEMIC_TITLES: all 4 rows and fields preserved
+PASS: CURRICULUM: all 46 rows and fields preserved
+PASS: DISCIPLINES: all 15 rows and fields preserved
+PASS: DISCIPLINE_TEACHERS: all 53 prior rows preserved; exactly one approved KST Mathematics / teacher2 / 2026-2027 appointment added
+PASS: GRADES: all 64 rows and fields preserved
+PASS: GRADE_SCALE: all 5 rows and fields preserved
+PASS: SEMESTERS: all 12 rows and fields preserved
+PASS: SPECIALTIES: all 5 rows and fields preserved
+PASS: STUDENTS: all 20 rows and fields preserved
+PASS: STUDY_YEARS: all 6 rows and fields preserved
+PASS: TEACHERS: all 6 rows and fields preserved
+COMPLETION_DATA_PRESERVATION_PASSED: 11 checks; no grade values, dates or authors changed
