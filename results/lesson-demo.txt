@@ -1,10 +1,10 @@
 LESSON DEMONSTRATION: changes will be rolled back
-AFTER INSERT: student=DEMO-LESSON, academic_year=2026, curriculum=94, grade=4
-(transaction pending)
-AFTER INSERT: student=DEMO-LESSON, academic_year=2026, curriculum=95, grade=5
-(transaction pending)
-AFTER INSERT: student=DEMO-LESSON, academic_year=2026, curriculum=96, grade=6
-(transaction pending)
+AFTER INSERT: student=DEMO-LESSON, academic_year=2026, grade=4 (transaction
+pending)
+AFTER INSERT: student=DEMO-LESSON, academic_year=2026, grade=5 (transaction
+pending)
+AFTER INSERT: student=DEMO-LESSON, academic_year=2026, grade=6 (transaction
+pending)
 EXPLICIT OPEN/FETCH/CLOSE CURSOR:
 Student: DEMO-LESSON Demo Student
 Specialty: Компютърни науки; I курс
@@ -40,9 +40,6 @@ Demo SQL and PL/SQL | Компютърни науки | semester 3 | асист�
 Discipline matches: 1
 
 PL/SQL procedure successfully completed.
-
-
-Rollback complete.
 
 LESSON_DEMO_ROLLED_BACK
 SEEDED ACADEMIC REPORT - EXPLICIT CURSOR
