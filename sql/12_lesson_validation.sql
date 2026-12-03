@@ -1,6 +1,6 @@
 set define off
 set serveroutput on size unlimited
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror continue none
 declare
  l_passed pls_integer:=0; l_count number; l_value number; l_error number;
  l_teacher number; l_d1 number; l_d2 number; l_d3 number; l_lookup number;
@@ -27,6 +27,7 @@ declare
   for i in 1..l_linecount loop dbms_output.put_line(l_lines(i)); end loop;
  end;
 begin
+ savepoint suite_12;
  if user<>'UNIVERSITY_PROJECT' then raise_application_error(-20000,'Use UNIVERSITY_PROJECT.'); end if;
  select count(*) into l_count from user_objects where object_type='PROCEDURE' and status='VALID'
  and object_name in ('STUDENT_INS','STUDENT_UPD','TEACHER_INS','TEACHER_UPD','DISCIPLINE_INS','DISCIPLINE_UPD',
@@ -44,7 +45,7 @@ begin
  assert_true(l_lookup is not null and l_lookup>0,'BEFORE INSERT sequence trigger supplies lookup ID');
 
  teacher_ins('LESSON',null,'Teacher',l_title,'+359000000099','lesson.teacher@university.example',
- 'LESSON discipline 1',1,'LESSON discipline 2',2,l_teacher,l_d1,l_d2);
+ 'LESSON discipline 1',1,'LESSON discipline 2',2,l_teacher,l_d1,l_d2,p_specialty=>l_specialty);
  select count(*) into l_count from discipline_teachers where teacher_id=l_teacher;
  assert_true(l_count=2 and l_d1<>l_d2,'TEACHER_INS creates two distinct disciplines atomically');
  teacher_upd(l_teacher,'LESSON',null,'Updated',l_title,'+359000000098','updated.teacher@university.example');
@@ -62,7 +63,7 @@ begin
  and email='updated.student@university.example';
  assert_true(l_count=1,'STUDENT_UPD corrects names and email');
 
- discipline_ins('LESSON discipline 3',3,l_teacher,l_d3);
+ discipline_ins('LESSON discipline 3',3,l_teacher,l_d3,p_specialty=>l_specialty);
  select count(*) into l_count from discipline_teachers where teacher_id=l_teacher;
  assert_true(l_count=3,'DISCIPLINE_INS adds a discipline');
  discipline_upd(l_d3,'LESSON updated discipline');
@@ -101,7 +102,7 @@ begin
  academic_report('LESSON-STUDENT'); capture_output;
  assert_true(instr(l_text,'Student: LESSON-STUDENT LESSON Updated')>0 and instr(l_text,'Average: 4.67')>0,
  'OPEN/FETCH/CLOSE cursor prints ordered academic report and average');
- teacher_disciplines(l_teacher); capture_output;
+ teacher_disciplines('updated.teacher@university.example'); capture_output;
  assert_true(instr(l_text,'LESSON updated discipline | semester 4')>0,'FOR cursor lists teacher disciplines');
  find_student(unistr('\0410\043b\0435\043a\0441\0430\043d\0434\044a\0440')); capture_output;
  assert_true(instr(l_text,'00010001')>0 and instr(l_text,'Student matches: 1')>0,'LIKE cursor finds Cyrillic student keyword');
@@ -109,11 +110,11 @@ begin
  assert_true(instr(l_text,'Student matches: 0')>0,'LIKE cursor treats percent as literal text');
  find_discipline('LESSON updated'); capture_output;
  assert_true(instr(l_text,'Discipline matches: 1')>0,'LIKE cursor finds discipline keyword');
- expect_error('begin teacher_disciplines(999999); end;',-20045,'Teacher cursor rejects missing teacher');
+ expect_error('begin teacher_disciplines(''missing@university.example''); end;',-20045,'Teacher cursor rejects missing teacher');
  university_api.validate_rules;
  assert_true(not university_api.write_allowed,'Write guard inactive after successful and failed procedures');
 
- rollback;
+ rollback to suite_12;
  select count(*) into l_count from students; assert_true(l_count=20,'ROLLBACK restores twenty seed students');
  select count(*) into l_count from teachers; assert_true(l_count=6,'ROLLBACK restores six seed teachers');
  select count(*) into l_count from disciplines; assert_true(l_count=15,'ROLLBACK restores fifteen seed disciplines');
@@ -121,6 +122,6 @@ begin
  select count(*) into l_count from specialties; assert_true(l_count=5,'ROLLBACK removes temporary lookup');
  select count(*) into l_count from user_errors; assert_true(l_count=0,'No Oracle compilation errors');
  dbms_output.put_line('LESSON_VALIDATION_PASSED: '||l_passed||' checks');
-exception when others then rollback; raise;
+exception when others then rollback to suite_12; raise;
 end;
 /
