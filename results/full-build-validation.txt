@@ -1,4 +1,4 @@
-Temporary verification schema: UNIV_VERIFY_1126093637
+Temporary verification schema: UNIV_VERIFY_1203102810
 All public SQL scripts built successfully with only the schema-name guard adapted for this isolated test.
 
 
@@ -307,7 +307,86 @@ PL/SQL procedure successfully completed.
 PL/SQL procedure successfully completed.
 
 
-1 row created.
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+Procedure created.
+
+
+PL/SQL procedure successfully completed.
+
+STANDALONE_CRUD_COMPILED: 24 added procedures; 49 standalone procedures in total
+
+PL/SQL procedure successfully completed.
+
+
+PL/SQL procedure successfully completed.
 
 
 1 row created.
@@ -396,66 +475,69 @@ PL/SQL procedure successfully completed.
 
 1 row created.
 
-AFTER INSERT: student=00010001, academic_year=2025, curriculum=1, grade=6 (transaction pending)
-AFTER INSERT: student=00010001, academic_year=2025, curriculum=2, grade=6 (transaction pending)
-AFTER INSERT: student=00010001, academic_year=2025, curriculum=13, grade=6 (transaction pending)
-AFTER INSERT: student=00010001, academic_year=2025, curriculum=3, grade=6 (transaction pending)
-AFTER INSERT: student=00010002, academic_year=2025, curriculum=15, grade=5 (transaction pending)
-AFTER INSERT: student=00010002, academic_year=2025, curriculum=17, grade=4 (transaction pending)
-AFTER INSERT: student=00010002, academic_year=2025, curriculum=39, grade=5 (transaction pending)
-AFTER INSERT: student=00010002, academic_year=2025, curriculum=31, grade=4 (transaction pending)
-AFTER INSERT: student=00010003, academic_year=2025, curriculum=16, grade=2 (transaction pending)
-AFTER INSERT: student=00010003, academic_year=2025, curriculum=18, grade=3 (transaction pending)
-AFTER INSERT: student=00010003, academic_year=2025, curriculum=40, grade=4 (transaction pending)
-AFTER INSERT: student=00010003, academic_year=2025, curriculum=34, grade=3 (transaction pending)
-AFTER INSERT: student=00010004, academic_year=2025, curriculum=1, grade=6 (transaction pending)
-AFTER INSERT: student=00010004, academic_year=2025, curriculum=2, grade=6 (transaction pending)
-AFTER INSERT: student=00010004, academic_year=2025, curriculum=13, grade=6 (transaction pending)
-AFTER INSERT: student=00010004, academic_year=2025, curriculum=3, grade=6 (transaction pending)
-AFTER INSERT: student=00010005, academic_year=2025, curriculum=15, grade=4 (transaction pending)
-AFTER INSERT: student=00010005, academic_year=2025, curriculum=17, grade=5 (transaction pending)
-AFTER INSERT: student=00010005, academic_year=2025, curriculum=39, grade=5 (transaction pending)
-AFTER INSERT: student=00010006, academic_year=2025, curriculum=16, grade=2 (transaction pending)
-AFTER INSERT: student=00010006, academic_year=2025, curriculum=18, grade=2 (transaction pending)
-AFTER INSERT: student=00010006, academic_year=2025, curriculum=40, grade=3 (transaction pending)
-AFTER INSERT: student=00010006, academic_year=2025, curriculum=42, grade=3 (transaction pending)
-AFTER INSERT: student=00010007, academic_year=2025, curriculum=4, grade=5 (transaction pending)
-AFTER INSERT: student=00010007, academic_year=2025, curriculum=5, grade=5 (transaction pending)
-AFTER INSERT: student=00010007, academic_year=2025, curriculum=7, grade=5 (transaction pending)
-AFTER INSERT: student=00010007, academic_year=2025, curriculum=6, grade=5 (transaction pending)
-AFTER INSERT: student=00010008, academic_year=2025, curriculum=21, grade=6 (transaction pending)
-AFTER INSERT: student=00010008, academic_year=2025, curriculum=23, grade=5 (transaction pending)
-AFTER INSERT: student=00010008, academic_year=2025, curriculum=27, grade=5 (transaction pending)
-AFTER INSERT: student=00010009, academic_year=2025, curriculum=22, grade=3 (transaction pending)
-AFTER INSERT: student=00010009, academic_year=2025, curriculum=24, grade=4 (transaction pending)
-AFTER INSERT: student=00010009, academic_year=2025, curriculum=28, grade=2 (transaction pending)
-AFTER INSERT: student=00010010, academic_year=2025, curriculum=4, grade=4 (transaction pending)
-AFTER INSERT: student=00010010, academic_year=2025, curriculum=5, grade=4 (transaction pending)
-AFTER INSERT: student=00010010, academic_year=2025, curriculum=7, grade=5 (transaction pending)
-AFTER INSERT: student=00010011, academic_year=2025, curriculum=21, grade=6 (transaction pending)
-AFTER INSERT: student=00010011, academic_year=2025, curriculum=23, grade=6 (transaction pending)
-AFTER INSERT: student=00010011, academic_year=2025, curriculum=27, grade=5 (transaction pending)
-AFTER INSERT: student=00010012, academic_year=2025, curriculum=22, grade=2 (transaction pending)
-AFTER INSERT: student=00010012, academic_year=2025, curriculum=24, grade=3 (transaction pending)
-AFTER INSERT: student=00010012, academic_year=2025, curriculum=28, grade=3 (transaction pending)
-AFTER INSERT: student=00010013, academic_year=2025, curriculum=11, grade=5 (transaction pending)
-AFTER INSERT: student=00010013, academic_year=2025, curriculum=12, grade=5 (transaction pending)
-AFTER INSERT: student=00010013, academic_year=2025, curriculum=8, grade=4 (transaction pending)
-AFTER INSERT: student=00010014, academic_year=2025, curriculum=35, grade=4 (transaction pending)
-AFTER INSERT: student=00010014, academic_year=2025, curriculum=37, grade=6 (transaction pending)
-AFTER INSERT: student=00010014, academic_year=2025, curriculum=29, grade=5 (transaction pending)
-AFTER INSERT: student=00010015, academic_year=2025, curriculum=36, grade=3 (transaction pending)
-AFTER INSERT: student=00010015, academic_year=2025, curriculum=38, grade=2 (transaction pending)
-AFTER INSERT: student=00010015, academic_year=2025, curriculum=30, grade=4 (transaction pending)
-AFTER INSERT: student=00010016, academic_year=2025, curriculum=11, grade=6 (transaction pending)
-AFTER INSERT: student=00010016, academic_year=2025, curriculum=12, grade=5 (transaction pending)
-AFTER INSERT: student=00010016, academic_year=2025, curriculum=8, grade=6 (transaction pending)
-AFTER INSERT: student=00010017, academic_year=2025, curriculum=35, grade=5 (transaction pending)
-AFTER INSERT: student=00010017, academic_year=2025, curriculum=37, grade=5 (transaction pending)
-AFTER INSERT: student=00010017, academic_year=2025, curriculum=29, grade=5 (transaction pending)
-AFTER INSERT: student=00010018, academic_year=2025, curriculum=36, grade=2 (transaction pending)
-AFTER INSERT: student=00010018, academic_year=2025, curriculum=38, grade=3 (transaction pending)
-AFTER INSERT: student=00010018, academic_year=2025, curriculum=30, grade=4 (transaction pending)
+
+1 row created.
+
+AFTER INSERT: student=00010001, academic_year=2025, grade=6 (transaction pending)
+AFTER INSERT: student=00010001, academic_year=2025, grade=6 (transaction pending)
+AFTER INSERT: student=00010001, academic_year=2025, grade=6 (transaction pending)
+AFTER INSERT: student=00010001, academic_year=2025, grade=6 (transaction pending)
+AFTER INSERT: student=00010002, academic_year=2025, grade=5 (transaction pending)
+AFTER INSERT: student=00010002, academic_year=2025, grade=4 (transaction pending)
+AFTER INSERT: student=00010002, academic_year=2025, grade=5 (transaction pending)
+AFTER INSERT: student=00010002, academic_year=2025, grade=4 (transaction pending)
+AFTER INSERT: student=00010003, academic_year=2025, grade=2 (transaction pending)
+AFTER INSERT: student=00010003, academic_year=2025, grade=3 (transaction pending)
+AFTER INSERT: student=00010003, academic_year=2025, grade=4 (transaction pending)
+AFTER INSERT: student=00010003, academic_year=2025, grade=3 (transaction pending)
+AFTER INSERT: student=00010004, academic_year=2025, grade=6 (transaction pending)
+AFTER INSERT: student=00010004, academic_year=2025, grade=6 (transaction pending)
+AFTER INSERT: student=00010004, academic_year=2025, grade=6 (transaction pending)
+AFTER INSERT: student=00010004, academic_year=2025, grade=6 (transaction pending)
+AFTER INSERT: student=00010005, academic_year=2025, grade=4 (transaction pending)
+AFTER INSERT: student=00010005, academic_year=2025, grade=5 (transaction pending)
+AFTER INSERT: student=00010005, academic_year=2025, grade=5 (transaction pending)
+AFTER INSERT: student=00010006, academic_year=2025, grade=2 (transaction pending)
+AFTER INSERT: student=00010006, academic_year=2025, grade=2 (transaction pending)
+AFTER INSERT: student=00010006, academic_year=2025, grade=3 (transaction pending)
+AFTER INSERT: student=00010006, academic_year=2025, grade=3 (transaction pending)
+AFTER INSERT: student=00010007, academic_year=2025, grade=5 (transaction pending)
+AFTER INSERT: student=00010007, academic_year=2025, grade=5 (transaction pending)
+AFTER INSERT: student=00010007, academic_year=2025, grade=5 (transaction pending)
+AFTER INSERT: student=00010007, academic_year=2025, grade=5 (transaction pending)
+AFTER INSERT: student=00010008, academic_year=2025, grade=6 (transaction pending)
+AFTER INSERT: student=00010008, academic_year=2025, grade=5 (transaction pending)
+AFTER INSERT: student=00010008, academic_year=2025, grade=5 (transaction pending)
+AFTER INSERT: student=00010009, academic_year=2025, grade=3 (transaction pending)
+AFTER INSERT: student=00010009, academic_year=2025, grade=4 (transaction pending)
+AFTER INSERT: student=00010009, academic_year=2025, grade=2 (transaction pending)
+AFTER INSERT: student=00010010, academic_year=2025, grade=4 (transaction pending)
+AFTER INSERT: student=00010010, academic_year=2025, grade=4 (transaction pending)
+AFTER INSERT: student=00010010, academic_year=2025, grade=5 (transaction pending)
+AFTER INSERT: student=00010011, academic_year=2025, grade=6 (transaction pending)
+AFTER INSERT: student=00010011, academic_year=2025, grade=6 (transaction pending)
+AFTER INSERT: student=00010011, academic_year=2025, grade=5 (transaction pending)
+AFTER INSERT: student=00010012, academic_year=2025, grade=2 (transaction pending)
+AFTER INSERT: student=00010012, academic_year=2025, grade=3 (transaction pending)
+AFTER INSERT: student=00010012, academic_year=2025, grade=3 (transaction pending)
+AFTER INSERT: student=00010013, academic_year=2025, grade=5 (transaction pending)
+AFTER INSERT: student=00010013, academic_year=2025, grade=5 (transaction pending)
+AFTER INSERT: student=00010013, academic_year=2025, grade=4 (transaction pending)
+AFTER INSERT: student=00010014, academic_year=2025, grade=4 (transaction pending)
+AFTER INSERT: student=00010014, academic_year=2025, grade=6 (transaction pending)
+AFTER INSERT: student=00010014, academic_year=2025, grade=5 (transaction pending)
+AFTER INSERT: student=00010015, academic_year=2025, grade=3 (transaction pending)
+AFTER INSERT: student=00010015, academic_year=2025, grade=2 (transaction pending)
+AFTER INSERT: student=00010015, academic_year=2025, grade=4 (transaction pending)
+AFTER INSERT: student=00010016, academic_year=2025, grade=6 (transaction pending)
+AFTER INSERT: student=00010016, academic_year=2025, grade=5 (transaction pending)
+AFTER INSERT: student=00010016, academic_year=2025, grade=6 (transaction pending)
+AFTER INSERT: student=00010017, academic_year=2025, grade=5 (transaction pending)
+AFTER INSERT: student=00010017, academic_year=2025, grade=5 (transaction pending)
+AFTER INSERT: student=00010017, academic_year=2025, grade=5 (transaction pending)
+AFTER INSERT: student=00010018, academic_year=2025, grade=2 (transaction pending)
+AFTER INSERT: student=00010018, academic_year=2025, grade=3 (transaction pending)
+AFTER INSERT: student=00010018, academic_year=2025, grade=4 (transaction pending)
 SEED_DATA_CREATED_OK
 
 PL/SQL procedure successfully completed.
@@ -481,10 +563,10 @@ CURRICULUM		    42
 11 rows selected.
 
 SEED_COMMITTED_OK
-AFTER INSERT: student=SIT-DEMO, academic_year=2026, curriculum=43, grade=5 (transaction pending)
-AFTER INSERT: student=SIT-DEMO, academic_year=2026, curriculum=45, grade=6 (transaction pending)
-AFTER INSERT: student=KST-DEMO, academic_year=2026, curriculum=44, grade=5 (transaction pending)
-AFTER INSERT: student=KST-DEMO, academic_year=2026, curriculum=46, grade=6 (transaction pending)
+AFTER INSERT: student=SIT-DEMO, academic_year=2026, grade=5 (transaction pending)
+AFTER INSERT: student=SIT-DEMO, academic_year=2026, grade=6 (transaction pending)
+AFTER INSERT: student=KST-DEMO, academic_year=2026, grade=5 (transaction pending)
+AFTER INSERT: student=KST-DEMO, academic_year=2026, grade=6 (transaction pending)
 
 PL/SQL procedure successfully completed.
 
@@ -496,27 +578,171 @@ SPECIALTY_NAME
 ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 DISCIPLINE_NAME
 ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-SEMESTER_NO CURRICULUM_ID TEACHER_ID ACADEMIC_YEAR
------------ ------------- ---------- -------------
+SEMESTER_NO
+-----------
+TEACHER_EMAIL
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ACADEMIC_YE
+-----------
 КСТ
-СА
-	  4	       44	   1	      2026
-
-КСТ
-СА
-	  4	       44	   2	      2026
+Математика
+	  1
 
 SPECIALTY_NAME
 ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 DISCIPLINE_NAME
 ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-SEMESTER_NO CURRICULUM_ID TEACHER_ID ACADEMIC_YEAR
------------ ------------- ---------- -------------
+SEMESTER_NO
+-----------
+TEACHER_EMAIL
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ACADEMIC_YE
+-----------
+teacher1@university.example
+2026/2027
 
+
+SPECIALTY_NAME
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+DISCIPLINE_NAME
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+SEMESTER_NO
+-----------
+TEACHER_EMAIL
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ACADEMIC_YE
+-----------
+КСТ
+Математика
+	  1
+
+SPECIALTY_NAME
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+DISCIPLINE_NAME
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+SEMESTER_NO
+-----------
+TEACHER_EMAIL
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ACADEMIC_YE
+-----------
+teacher2@university.example
+2026/2027
+
+
+SPECIALTY_NAME
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+DISCIPLINE_NAME
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+SEMESTER_NO
+-----------
+TEACHER_EMAIL
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ACADEMIC_YE
+-----------
+КСТ
+СА
+	  4
+
+SPECIALTY_NAME
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+DISCIPLINE_NAME
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+SEMESTER_NO
+-----------
+TEACHER_EMAIL
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ACADEMIC_YE
+-----------
+teacher1@university.example
+2026/2027
+
+
+SPECIALTY_NAME
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+DISCIPLINE_NAME
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+SEMESTER_NO
+-----------
+TEACHER_EMAIL
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ACADEMIC_YE
+-----------
+КСТ
+СА
+	  4
+
+SPECIALTY_NAME
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+DISCIPLINE_NAME
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+SEMESTER_NO
+-----------
+TEACHER_EMAIL
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ACADEMIC_YE
+-----------
+teacher2@university.example
+2026/2027
+
+
+SPECIALTY_NAME
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+DISCIPLINE_NAME
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+SEMESTER_NO
+-----------
+TEACHER_EMAIL
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ACADEMIC_YE
+-----------
+СИТ
+Математика
+	  1
+
+SPECIALTY_NAME
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+DISCIPLINE_NAME
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+SEMESTER_NO
+-----------
+TEACHER_EMAIL
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ACADEMIC_YE
+-----------
+teacher1@university.example
+2026/2027
+
+
+SPECIALTY_NAME
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+DISCIPLINE_NAME
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+SEMESTER_NO
+-----------
+TEACHER_EMAIL
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ACADEMIC_YE
+-----------
 СИТ
 СА
-	  6	       43	   1	      2026
+	  6
 
+SPECIALTY_NAME
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+DISCIPLINE_NAME
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+SEMESTER_NO
+-----------
+TEACHER_EMAIL
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ACADEMIC_YE
+-----------
+teacher1@university.example
+2026/2027
+
+
+6 rows selected.
 
 CURRICULUM_EXAMPLE_READY
 PASS 01: Eleven project tables
@@ -532,7 +758,7 @@ PASS 10: Every teacher leads at least two disciplines
 PASS 11: Leading zeroes and Cyrillic retained
 PASS 12: Reject teacher with one discipline (expected -20030, actual -20030)
 PASS 13: Reject student with one discipline (expected -20031, actual -20031)
-AFTER INSERT: student=TEST-DUP, academic_year=2025, curriculum=1, grade=4 (transaction pending)
+AFTER INSERT: student=TEST-DUP, academic_year=2025, grade=4 (transaction pending)
 PASS 14: Reject duplicate student-discipline pair (expected -1, actual -1)
 PASS 15: Failed create_student rolled back all its rows
 PASS 16: Reject duplicate faculty number (expected -1, actual -1)
@@ -560,10 +786,10 @@ PASS 37: Teacher counts total distinct assignments independently of grades
 PASS 38: Grade correction changes average from six to five
 PASS 39: Grade correction changes ranking
 PASS 40: Caller rollback restores original average
-AFTER INSERT: student=TEST-RENAME, academic_year=2025, curriculum=1, grade=6 (transaction pending)
-AFTER INSERT: student=TEST-RENAME, academic_year=2025, curriculum=2, grade=6 (transaction pending)
-AFTER INSERT: student=TEST-RENAME, academic_year=2025, curriculum=3, grade=6 (transaction pending)
-AFTER INSERT: student=TEST-RENAME, academic_year=2025, curriculum=13, grade=6 (transaction pending)
+AFTER INSERT: student=TEST-RENAME, academic_year=2025, grade=6 (transaction pending)
+AFTER INSERT: student=TEST-RENAME, academic_year=2025, grade=6 (transaction pending)
+AFTER INSERT: student=TEST-RENAME, academic_year=2025, grade=6 (transaction pending)
+AFTER INSERT: student=TEST-RENAME, academic_year=2025, grade=6 (transaction pending)
 PASS 41: Faculty number correction preserves all grades
 PASS 42: Old faculty number removed consistently during correction
 PASS 43: Teacher and two disciplines created atomically
@@ -575,13 +801,10 @@ VALIDATION_PASSED: 47 checks
 
 PL/SQL procedure successfully completed.
 
-
-Rollback complete.
-
 LESSON DEMONSTRATION: changes will be rolled back
-AFTER INSERT: student=DEMO-LESSON, academic_year=2026, curriculum=49, grade=4 (transaction pending)
-AFTER INSERT: student=DEMO-LESSON, academic_year=2026, curriculum=50, grade=5 (transaction pending)
-AFTER INSERT: student=DEMO-LESSON, academic_year=2026, curriculum=51, grade=6 (transaction pending)
+AFTER INSERT: student=DEMO-LESSON, academic_year=2026, grade=4 (transaction pending)
+AFTER INSERT: student=DEMO-LESSON, academic_year=2026, grade=5 (transaction pending)
+AFTER INSERT: student=DEMO-LESSON, academic_year=2026, grade=6 (transaction pending)
 EXPLICIT OPEN/FETCH/CLOSE CURSOR:
 Student: DEMO-LESSON Demo Student
 Specialty: Компютърни науки; I курс
@@ -607,9 +830,6 @@ Demo SQL and PL/SQL | Компютърни науки | semester 3 | асист�
 Discipline matches: 1
 
 PL/SQL procedure successfully completed.
-
-
-Rollback complete.
 
 LESSON_DEMO_ROLLED_BACK
 SEEDED ACADEMIC REPORT - EXPLICIT CURSOR
@@ -649,14 +869,14 @@ PASS 2: AFTER INSERT row trigger enabled
 PASS 3: BEFORE INSERT sequence trigger supplies lookup ID
 PASS 4: TEACHER_INS creates two distinct disciplines atomically
 PASS 5: TEACHER_UPD changes contact data
-AFTER INSERT: student=LESSON-STUDENT, academic_year=2026, curriculum=52, grade=4 (transaction pending)
-AFTER INSERT: student=LESSON-STUDENT, academic_year=2026, curriculum=53, grade=5 (transaction pending)
+AFTER INSERT: student=LESSON-STUDENT, academic_year=2026, grade=4 (transaction pending)
+AFTER INSERT: student=LESSON-STUDENT, academic_year=2026, grade=5 (transaction pending)
 PASS 6: STUDENT_INS creates student and two grades
 PASS 7: AFTER trigger reports actual inserted grades
 PASS 8: STUDENT_UPD corrects names and email
 PASS 9: DISCIPLINE_INS adds a discipline
 PASS 10: DISCIPLINE_UPD changes name and semester
-AFTER INSERT: student=LESSON-STUDENT, academic_year=2026, curriculum=54, grade=6 (transaction pending)
+AFTER INSERT: student=LESSON-STUDENT, academic_year=2026, grade=6 (transaction pending)
 PASS 11: GRADE_INS adds one new student-discipline pair
 PASS 12: GRADE_UPD corrects existing value and date
 PASS 13: GRADE_INS refuses duplicate pair (expected -20061, actual -20061)
@@ -665,7 +885,7 @@ PASS 15: GRADE_UPD refuses absent curriculum (expected -20141, actual -20141)
 PASS 16: Standalone procedure rejects fractional grade (expected -2291, actual -2291)
 PASS 17: Standalone procedure rejects NULL grade date (expected -1407, actual -1407)
 PASS 18: Failed UPDATE restores previous value and date
-AFTER INSERT: student=LESSON-DUP, academic_year=2026, curriculum=52, grade=4 (transaction pending)
+AFTER INSERT: student=LESSON-DUP, academic_year=2026, grade=4 (transaction pending)
 PASS 19: STUDENT_INS rejects repeated discipline atomically (expected -1, actual -1)
 PASS 20: Failed student insertion leaves no partial student
 PASS 21: Explicit cursor reports missing student (expected -20043, actual -20043)
@@ -704,10 +924,10 @@ LESSON_VALIDATION_PASSED: 34 checks
 
 PL/SQL procedure successfully completed.
 
-PASS 1: Fifty-three specialty-scoped teaching assignments
+PASS 1: Fifty-four specialty-scoped teaching assignments
 PASS 2: Discipline no longer contains a single-teacher column
 PASS 3: Composite assignment PK has ordered curriculum and teacher columns
-PASS 4: Seven curriculum entries have multiple teachers
+PASS 4: Eight curriculum entries have multiple teachers
 PASS 5: Every curriculum entry has at least one teacher
 PASS 6: Every teacher leads at least two distinct disciplines
 PASS 7: Student average remains six
@@ -745,7 +965,7 @@ PASS 38: Discipline metadata update preserves all its teachers
 PASS 39: Teacher list safely exceeds VARCHAR2/LISTAGG limit
 PASS 40: Many teachers still leave four academic rows and average six
 PASS 41: Write guard reset after successes and failures
-PASS 42: Rollback restores fifty-three assignments
+PASS 42: Rollback restores fifty-four assignments
 PASS 43: Rollback restores six teachers
 PASS 44: Rollback restores fifteen disciplines
 PASS 45: Rollback preserves sixty-four grades
@@ -755,39 +975,14 @@ MANY_TEACHERS_VALIDATION_PASSED: 47 checks
 
 PL/SQL procedure successfully completed.
 
-COMMITTED_SHARED_DISCIPLINES
-
-DISCIPLINE_NAME 	       TEACHER_COUNT TEACHER_NAME
------------------------------- ------------- ----------------------------------------------------------------------
-Бази от данни                              2 Петър Иванов Николов; Мария Петрова Георгиева
-Бази от данни                              2 Петър Иванов Николов; Мария Петрова Георгиева
-Бази от данни                              2 Петър Иванов Николов; Мария Петрова Георгиева
-Математика                                 2 Петър Иванов Николов; Мария Петрова Георгиева
-Математика                                 2 Петър Иванов Николов; Мария Петрова Георгиева
-Математика                                 2 Петър Иванов Николов; Мария Петрова Георгиева
-СА                                         2 Петър Иванов Николов; Мария Петрова Георгиева
-
-7 rows selected.
-
-ASSIGN_AND_REMOVE_A_CO_TEACHER_THEN_ROLLBACK
-
-PL/SQL procedure successfully completed.
-
-
-DISCIPLINE_NAME 	       TEACHER_COUNT TEACHER_NAME							    GRADE_VALUE AVERAGE_GRADE
------------------------------- ------------- ---------------------------------------------------------------------- ----------- -------------
-Английски език                             1 Анна Димитрова Колева                                                            6          6.00
-Математика                                 3 Петър Иванов Николов; Мария Петрова Георгиева; Анна Димитрова Колева             6          6.00
-Алгоритми                                  1 Петър Иванов Николов                                                             6          6.00
-Дискретна математика                       1 Петър Иванов Николов                                                             6          6.00
-
-
-PL/SQL procedure successfully completed.
-
-
-Rollback complete.
-
+Английски език | teachers=1 | grade=6 | average=6
+Математика | teachers=3 | grade=6 | average=6
+Алгоритми | teachers=1 | grade=6 | average=6
+Дискретна математика | teachers=1 | grade=6 | average=6
 MANY_TEACHERS_DEMO_ROLLED_BACK
+
+PL/SQL procedure successfully completed.
+
 PASS: SPECIALTIES C
 PASS: SPECIALTIES R
 PASS: SPECIALTIES U
@@ -816,12 +1011,12 @@ PASS: DISCIPLINES C
 PASS: DISCIPLINES R
 PASS: DISCIPLINES U
 PASS: DISCIPLINES D
-AFTER INSERT: student=CRUD_5E6490BFAF7948D, academic_year=2025, curriculum=1, grade=5 (transaction pending)
-AFTER INSERT: student=CRUD_5E6490BFAF7948D, academic_year=2025, curriculum=2, grade=6 (transaction pending)
+AFTER INSERT: student=CRUD_EE173AFBD7C0489, academic_year=2025, grade=5 (transaction pending)
+AFTER INSERT: student=CRUD_EE173AFBD7C0489, academic_year=2025, grade=6 (transaction pending)
 PASS: STUDENTS C
 PASS: STUDENTS R
 PASS: STUDENTS U
-AFTER INSERT: student=CRUD_5E6490BFAF7948D, academic_year=2025, curriculum=3, grade=4 (transaction pending)
+AFTER INSERT: student=CRUD_EE173AFBD7C0489, academic_year=2025, grade=4 (transaction pending)
 PASS: GRADES C
 PASS: GRADES R
 PASS: GRADES U
@@ -856,8 +1051,8 @@ PASS: Missing teacher rejected (SQLCODE -20045)
 PASS: Missing discipline rejected (SQLCODE -20046)
 PASS: Missing student curriculum rejected (SQLCODE -20141)
 PASS: Direct DELETE guard stays active (SQLCODE -20020)
-AFTER INSERT: student=CRUD_FAIL_7FCBE57A98, academic_year=2026, curriculum=57, grade=5 (transaction pending)
-AFTER INSERT: student=CRUD_FAIL_7FCBE57A98, academic_year=2026, curriculum=58, grade=5 (transaction pending)
+AFTER INSERT: student=CRUD_FAIL_9E5FEA9847, academic_year=2026, grade=5 (transaction pending)
+AFTER INSERT: student=CRUD_FAIL_9E5FEA9847, academic_year=2026, grade=5 (transaction pending)
 PASS: Student cannot lose his second grade (SQLCODE -20042)
 PASS: Failed grade DELETE preserves both grades
 PASS: Failed operation keeps caller prior changes
@@ -865,7 +1060,7 @@ PASS: Discipline DELETE checks affected students (SQLCODE -20042)
 PASS: Failed discipline DELETE restores course, assignment and grade
 PASS: Teacher referenced by grades cannot be deleted (SQLCODE -2292)
 PASS: Failed teacher DELETE restores all assignments
-AFTER INSERT: student=CRUD_FAIL_7FCBE57A98, academic_year=2026, curriculum=59, grade=6 (transaction pending)
+AFTER INSERT: student=CRUD_FAIL_9E5FEA9847, academic_year=2026, grade=6 (transaction pending)
 PASS: Allowed discipline DELETE removes selected course
 PASS: Allowed discipline DELETE retains two student grades
 PASS: Allowed discipline DELETE retains two teacher courses
@@ -890,7 +1085,7 @@ PASS: Academic report still has one row per grade
 PASS: Academic report identifies the grading teacher
 PASS: All schema objects are valid
 PASS: No compilation errors
-PASS: Even the owner cannot store an unassigned teacher in a grade
+PASS: Even the owner API cannot reattribute an existing grade
 PASS: Assignment referenced by grades cannot be removed
 PASS: Rejected operations preserve all grade values, dates and authors
 PASS: Write guard is closed after rejected operations
@@ -934,14 +1129,14 @@ PASS: One current student-course grade remains the primary key
 PASS: Sixty original grades belong to 2025/2026
 PASS: Four SIT/KST example grades belong to 2026/2027
 PASS: Original specialty appointments retained in 2025/2026
-PASS: Five SIT/KST appointments retained in 2026/2027
+PASS: Six SIT/KST appointments retained in 2026/2027
 PASS: Same teacher and course may have different academic years
 PASS: Teaching the same course in another year does not inflate distinct-course ranking
 PASS: Duplicate teacher-course-year rejected (expected -1, actual -1)
 PASS: Fractional academic year rejected without rounding (expected -2290, actual -2290)
 PASS: Out-of-range academic year rejected (expected -2290, actual -2290)
 PASS: Ambiguous year must be specified explicitly (expected -20171, actual -20171)
-PASS: Future-year teacher replacement succeeds
+PASS: Future-year bundle can be reassigned without modifying historical appointments
 PASS: Replacement preserves historical teacher appointment
 PASS: Historical grade retains its year and teacher
 PASS: Historical report excludes teachers from other academic years
@@ -949,7 +1144,7 @@ PASS: Multiple appointment years never duplicate academic rows
 PASS: Delete removes only the selected year appointment
 PASS: Existing grade cannot silently move into another academic year (expected -20172, actual -20172)
 PASS: Owner cannot use a teacher appointed only in another year (expected -2291, actual -2291)
-AFTER INSERT: student=00010007, academic_year=2026, curriculum=1, grade=4 (transaction pending)
+AFTER INSERT: student=00010007, academic_year=2026, grade=4 (transaction pending)
 PASS: New-year grade references the new-year teacher
 PASS: New-year report lists only new-year teachers
 PASS: Appointment referenced by a grade is protected (expected -2292, actual -2292)
@@ -966,48 +1161,45 @@ PASS: Both related-object keyword procedures are installed
 PASS: Student reporting includes email
 PASS: Teacher reporting includes both contact fields
 PASS: Academic reporting identifies the actual grader with title and contacts
-PASS: Teachers with the same
-name retain two independent aggregate rows
+PASS: Teachers with the same name retain two independent aggregate rows
 PASS: Students with the same name retain their separate averages
-PASS: Title keyword filters the joined reference object
+PASS: Title keyword filters the joined reference
+object
 PASS: Title cursor prints full teacher characteristics
-PASS: Title keyword search ignores letter
-case
+PASS: Title keyword search ignores letter case
 PASS: Percent in teacher keyword is literal text
 PASS: Underscore in teacher keyword is literal text
 PASS: Backslash in teacher keyword is literal text
 PASS: No teacher matches is a valid empty result
 PASS: Empty title keyword lists all teachers
-PASS:
-Oversized teacher keyword rejected
-PASS: Oversized specialty keyword rejected
+PASS: Oversized teacher keyword rejected
+PASS: Oversized
+specialty keyword rejected
 PASS: Specialty keyword filters the joined reference object
 PASS: Specialty cursor prints faculty number email specialty and study year
-PASS: Percent in specialty keyword is literal
-text
+PASS: Percent in specialty keyword is literal text
 PASS: Underscore in specialty keyword is literal text
 PASS: Backslash in specialty keyword is literal text
 PASS: Existing student cursor now includes contact data
-PASS: Discipline cursor prints specialty semester teacher contacts and academic year
-PASS:
-Explicit cursor includes student and grader characteristics
+PASS: Discipline cursor prints specialty
+semester teacher contacts and academic year
+PASS: Explicit cursor includes student and grader characteristics
 PASS: FOR cursor includes student and grader characteristics
 PASS: Another year of the same catalogue course does not inflate teacher count
-PASS: Extra assignment year never duplicates academic
-grades
+PASS: Extra assignment year never duplicates academic grades
 PASS: Business rules pass and write guard is closed
 PASS: SPECIALTIES all rows and fields restored
-PASS: ACADEMIC_TITLES all rows and fields restored
+PASS:
+ACADEMIC_TITLES all rows and fields restored
 PASS: STUDY_YEARS all rows and fields restored
 PASS: SEMESTERS all rows and fields restored
-PASS:
-GRADE_SCALE all rows and fields restored
+PASS: GRADE_SCALE all rows and fields restored
 PASS: STUDENTS all rows and fields restored
 PASS: TEACHERS all rows and fields restored
 PASS: DISCIPLINES all rows and fields restored
 PASS: CURRICULUM all rows and fields restored
-PASS: DISCIPLINE_TEACHERS all rows and
-fields restored
+PASS: DISCIPLINE_TEACHERS all rows and fields
+restored
 PASS: GRADES all rows and fields restored
 
 
@@ -1126,6 +1318,123 @@ TABLE_CURSOR_VALIDATION_PASSED: 91 checks
 
 PL/SQL procedure successfully completed.
 
+PASS: SPECIALTIES C
+PASS: SPECIALTIES R
+PASS: SPECIALTIES U
+PASS: SPECIALTIES D
+PASS: ACADEMIC_TITLES C
+PASS: ACADEMIC_TITLES R
+PASS: ACADEMIC_TITLES U
+PASS: ACADEMIC_TITLES D
+PASS: STUDY_YEARS C
+PASS: STUDY_YEARS R
+PASS: STUDY_YEARS U
+PASS: STUDY_YEARS D
+PASS: SEMESTERS C
+PASS: SEMESTERS R
+PASS: SEMESTERS U
+PASS: SEMESTERS D
+PASS: GRADE_SCALE C
+PASS: GRADE_SCALE R
+PASS: GRADE_SCALE U
+PASS: GRADE_SCALE D
+PASS: TEACHERS C
+PASS: TEACHERS R
+PASS: TEACHERS U
+PASS: TEACHERS D
+PASS: DISCIPLINES C
+PASS: DISCIPLINES R
+PASS: DISCIPLINES U
+PASS: DISCIPLINES D
+AFTER INSERT: student=CRUD_D86C6C6FC3364A2, academic_year=2025, grade=5 (transaction pending)
+AFTER INSERT: student=CRUD_D86C6C6FC3364A2, academic_year=2025, grade=6 (transaction pending)
+PASS: STUDENTS C
+PASS: STUDENTS R
+PASS: STUDENTS U
+AFTER INSERT: student=CRUD_D86C6C6FC3364A2, academic_year=2025, grade=4 (transaction pending)
+PASS: GRADES C
+PASS: GRADES R
+PASS: GRADES U
+PASS: GRADES D
+PASS: STUDENTS D
+PASS: DISCIPLINE_TEACHERS C
+PASS: DISCIPLINE_TEACHERS R
+PASS: DISCIPLINE_TEACHERS U
+PASS: DISCIPLINE_TEACHERS D
+PASS: CURRICULUM C
+PASS: CURRICULUM R
+PASS: CURRICULUM U
+PASS: CURRICULUM D
+PASS: 44 CRUD operations actually succeeded
+PASS: SPECIALTIES all rows and fields restored
+PASS: ACADEMIC_TITLES all rows and fields restored
+PASS: STUDY_YEARS all rows and fields restored
+PASS: SEMESTERS all rows and fields restored
+PASS: GRADE_SCALE all rows and fields restored
+PASS: STUDENTS all rows and fields restored
+PASS: TEACHERS all rows and fields restored
+PASS: DISCIPLINES all rows and fields restored
+PASS: DISCIPLINE_TEACHERS all rows and fields restored
+PASS: GRADES all rows and fields restored
+PASS: CURRICULUM all rows and fields restored
+STANDALONE_CRUD_VALIDATION_PASSED: 44 operations; 11 tables; 56 checks; own changes rolled back
+
+PL/SQL procedure successfully completed.
+
+PASS: 49 standalone procedure objects are valid
+PASS: All 15 reference C/U/D procedure objects exist
+PASS: All 12 existing triggers remain enabled
+PASS: Five surrogate-key sequences; no fake sequence for natural/composite keys
+PASS: No invalid schema objects
+PASS: All constraints remain enabled and validated
+PASS: Specialty UPDATE rejects a missing row (expected -20080, actual -20080)
+PASS: Specialty DELETE rejects a missing row (expected -20080, actual -20080)
+PASS: Title UPDATE rejects a missing row (expected -20080, actual -20080)
+PASS: Title DELETE rejects a missing row (expected -20080, actual -20080)
+PASS: Study-year UPDATE rejects a missing row (expected -20080, actual -20080)
+PASS: Study-year DELETE rejects a missing row (expected -20080, actual -20080)
+PASS: Semester UPDATE rejects a missing row (expected -20080, actual -20080)
+PASS: Semester DELETE rejects a missing row (expected -20080, actual -20080)
+PASS: Grade-scale UPDATE rejects a missing row (expected -20080, actual -20080)
+PASS: Grade-scale DELETE rejects a missing row (expected -20080, actual -20080)
+PASS: Referenced specialty cannot be deleted (expected -2292, actual -2292)
+PASS: Referenced title cannot be deleted (expected -2292, actual -2292)
+PASS: Referenced study year cannot be deleted (expected -2292, actual -2292)
+PASS: Referenced semester cannot be deleted (expected -2292, actual -2292)
+PASS: Referenced grade value cannot be deleted (expected -2292, actual -2292)
+PASS: Reference procedure rejects a fractional grade value (expected -2290, actual -2290)
+PASS: Passing flag must agree with the grade value (expected -2290, actual -2290)
+PASS: Semester procedure enforces year/term formula (expected -2290, actual -2290)
+PASS: Study year must be an integer (expected -2290, actual -2290)
+PASS: Blank specialty is rejected (expected -2290, actual -2290)
+PASS: Specialty BEFORE INSERT assigns a key through its standalone procedure
+PASS: Duplicate specialty name is rejected (expected -1, actual -1)
+PASS: Title BEFORE INSERT assigns a key through its standalone procedure
+PASS: Catalogue-only helper rejects ambiguous specialty (expected -20173, actual -20173)
+PASS: Creating a curriculum requires an explicit specialty (expected -20173, actual -20173)
+PASS: New grade requires an explicit author when co-teachers exist (expected -20174, actual -20174)
+PASS: Composite FK still rejects an unassigned author for a new grade (expected -2291, actual -2291)
+PASS: Owner API also refuses to transfer an existing grade to a co-teacher (expected -20176, actual -20176)
+PASS: Single first course in a new year is rejected (expected -20175, actual -20175)
+PASS: Same catalogue discipline in two specialties counts only once per year (expected -20175, actual -20175)
+PASS: Atomic year assignment accepts two different catalogue disciplines
+PASS: Cannot leave one discipline in an active teacher-year (expected -20175, actual -20175)
+PASS: Unused teacher-year can be removed as one bundle
+PASS: Year bundle never removes historical appointments
+PASS: Every stored active teacher-year satisfies the new minimum
+PASS: Exactly one approved fictional appointment added to the previous 53
+PASS: All 64 grades retained
+PASS: Administrator omission preserves the existing grading author
+PASS: Academic REF CURSOR has 24 explicit presentation columns
+PASS: Surrogate IDs hidden; faculty number retained as an allowed natural identifier
+PASS: REF CURSOR still returns exactly the four student grades
+PASS: All grade rows, dates and authors restored
+PASS: All appointment rows restored
+PASS: Write guard closed after successes and failures
+COMPLETION_VALIDATION_PASSED: 50 checks
+
+PL/SQL procedure successfully completed.
+
 TABLE|ACADEMIC_TITLES
 TABLE|CURRICULUM
 TABLE|DISCIPLINES
@@ -1209,63 +1518,63 @@ FK|STUDENTS|STUDENTS_YEAR_FK|STUDY_YEAR_NO|STUDY_YEARS|STUDY_YEAR_NO
 FK|TEACHERS|TEACHERS_TITLE_FK|TITLE_ID|ACADEMIC_TITLES|TITLE_ID
 CHECK|ACADEMIC_TITLES|ACADEMIC_TITLES_ID_CK|title_id > 0 and title_id = trunc(title_id)
 CHECK|ACADEMIC_TITLES|ACADEMIC_TITLES_NAME_CK|trim(title_name) is not null
-CHECK|ACADEMIC_TITLES|SYS_C0013041|"TITLE_ID" IS NOT NULL
-CHECK|ACADEMIC_TITLES|SYS_C0013042|"TITLE_NAME" IS NOT NULL
+CHECK|ACADEMIC_TITLES|SYS_C0013185|"TITLE_ID" IS NOT NULL
+CHECK|ACADEMIC_TITLES|SYS_C0013186|"TITLE_NAME" IS NOT NULL
 CHECK|CURRICULUM|CURRICULUM_ID_CK|curriculum_id > 0 and curriculum_id = trunc(curriculum_id)
-CHECK|CURRICULUM|SYS_C0013101|"CURRICULUM_ID" IS NOT NULL
-CHECK|CURRICULUM|SYS_C0013102|"SPECIALTY_ID" IS NOT NULL
-CHECK|CURRICULUM|SYS_C0013103|"DISCIPLINE_ID" IS NOT NULL
-CHECK|CURRICULUM|SYS_C0013104|"SEMESTER_NO" IS NOT NULL
+CHECK|CURRICULUM|SYS_C0013245|"CURRICULUM_ID" IS NOT NULL
+CHECK|CURRICULUM|SYS_C0013246|"SPECIALTY_ID" IS NOT NULL
+CHECK|CURRICULUM|SYS_C0013247|"DISCIPLINE_ID" IS NOT NULL
+CHECK|CURRICULUM|SYS_C0013248|"SEMESTER_NO" IS NOT NULL
 CHECK|DISCIPLINES|DISCIPLINES_ID_CK|discipline_id > 0 and discipline_id = trunc(discipline_id)
 CHECK|DISCIPLINES|DISCIPLINES_NAME_CK|trim(discipline_name) is not null
-CHECK|DISCIPLINES|SYS_C0013096|"DISCIPLINE_ID" IS NOT NULL
-CHECK|DISCIPLINES|SYS_C0013097|"DISCIPLINE_NAME" IS NOT NULL
+CHECK|DISCIPLINES|SYS_C0013240|"DISCIPLINE_ID" IS NOT NULL
+CHECK|DISCIPLINES|SYS_C0013241|"DISCIPLINE_NAME" IS NOT NULL
 CHECK|DISCIPLINE_TEACHERS|DT_ACADEMIC_YEAR_CK|academic_year between 1900 and 9998 and academic_year=trunc(academic_year)
-CHECK|DISCIPLINE_TEACHERS|SYS_C0013111|"CURRICULUM_ID" IS NOT NULL
-CHECK|DISCIPLINE_TEACHERS|SYS_C0013112|"TEACHER_ID" IS NOT NULL
-CHECK|DISCIPLINE_TEACHERS|SYS_C0013113|"ACADEMIC_YEAR" IS NOT NULL
-CHECK|GRADES|SYS_C0013118|"FACULTY_NUMBER" IS NOT NULL
-CHECK|GRADES|SYS_C0013119|"CURRICULUM_ID" IS NOT NULL
-CHECK|GRADES|SYS_C0013120|"GRADE_VALUE" IS NOT NULL
-CHECK|GRADES|SYS_C0013121|"GRADE_DATE" IS NOT NULL
-CHECK|GRADES|SYS_C0013122|"TEACHER_ID" IS NOT NULL
-CHECK|GRADES|SYS_C0013123|"ACADEMIC_YEAR" IS NOT NULL
+CHECK|DISCIPLINE_TEACHERS|SYS_C0013255|"CURRICULUM_ID" IS NOT NULL
+CHECK|DISCIPLINE_TEACHERS|SYS_C0013256|"TEACHER_ID" IS NOT NULL
+CHECK|DISCIPLINE_TEACHERS|SYS_C0013257|"ACADEMIC_YEAR" IS NOT NULL
+CHECK|GRADES|SYS_C0013262|"FACULTY_NUMBER" IS NOT NULL
+CHECK|GRADES|SYS_C0013263|"CURRICULUM_ID" IS NOT NULL
+CHECK|GRADES|SYS_C0013264|"GRADE_VALUE" IS NOT NULL
+CHECK|GRADES|SYS_C0013265|"GRADE_DATE" IS NOT NULL
+CHECK|GRADES|SYS_C0013266|"TEACHER_ID" IS NOT NULL
+CHECK|GRADES|SYS_C0013267|"ACADEMIC_YEAR" IS NOT NULL
 CHECK|GRADE_SCALE|GRADE_SCALE_LABEL_CK|trim(grade_label) is not null
 CHECK|GRADE_SCALE|GRADE_SCALE_PASSING_CK|	  (grade_value = 2 and is_passing = 0)	       or (grade_value between 3 and 6 and is_passing = 1)
 CHECK|GRADE_SCALE|GRADE_SCALE_VALUE_CK| 	grade_value between 2 and 6 and grade_value = trunc(grade_value)
-CHECK|GRADE_SCALE|SYS_C0013062|"GRADE_VALUE" IS NOT NULL
-CHECK|GRADE_SCALE|SYS_C0013063|"GRADE_LABEL" IS NOT NULL
-CHECK|GRADE_SCALE|SYS_C0013064|"IS_PASSING" IS NOT NULL
+CHECK|GRADE_SCALE|SYS_C0013206|"GRADE_VALUE" IS NOT NULL
+CHECK|GRADE_SCALE|SYS_C0013207|"GRADE_LABEL" IS NOT NULL
+CHECK|GRADE_SCALE|SYS_C0013208|"IS_PASSING" IS NOT NULL
 CHECK|SEMESTERS|SEMESTERS_NO_CK|semester_no > 0 and semester_no = trunc(semester_no)
 CHECK|SEMESTERS|SEMESTERS_ORDER_CK|semester_no = 2 * (study_year_no - 1) + term_no
 CHECK|SEMESTERS|SEMESTERS_TERM_CK|term_no in (1, 2)
-CHECK|SEMESTERS|SYS_C0013053|"SEMESTER_NO" IS NOT NULL
-CHECK|SEMESTERS|SYS_C0013054|"STUDY_YEAR_NO" IS NOT NULL
-CHECK|SEMESTERS|SYS_C0013055|"TERM_NO" IS NOT NULL
+CHECK|SEMESTERS|SYS_C0013197|"SEMESTER_NO" IS NOT NULL
+CHECK|SEMESTERS|SYS_C0013198|"STUDY_YEAR_NO" IS NOT NULL
+CHECK|SEMESTERS|SYS_C0013199|"TERM_NO" IS NOT NULL
 CHECK|SPECIALTIES|SPECIALTIES_ID_CK|specialty_id > 0 and specialty_id = trunc(specialty_id)
 CHECK|SPECIALTIES|SPECIALTIES_NAME_CK|trim(specialty_name) is not null
-CHECK|SPECIALTIES|SYS_C0013035|"SPECIALTY_ID" IS NOT NULL
-CHECK|SPECIALTIES|SYS_C0013036|"SPECIALTY_NAME" IS NOT NULL
+CHECK|SPECIALTIES|SYS_C0013179|"SPECIALTY_ID" IS NOT NULL
+CHECK|SPECIALTIES|SYS_C0013180|"SPECIALTY_NAME" IS NOT NULL
 CHECK|STUDENTS|STUDENTS_EMAIL_CK|email like '%_@_%._%'
 CHECK|STUDENTS|STUDENTS_FIRST_NAME_CK|trim(first_name) is not null
 CHECK|STUDENTS|STUDENTS_LAST_NAME_CK|trim(last_name) is not null
 CHECK|STUDENTS|STUDENTS_NUMBER_CK|trim(faculty_number) is not null
-CHECK|STUDENTS|SYS_C0013070|"FACULTY_NUMBER" IS NOT NULL
-CHECK|STUDENTS|SYS_C0013071|"FIRST_NAME" IS NOT NULL
-CHECK|STUDENTS|SYS_C0013072|"LAST_NAME" IS NOT NULL
-CHECK|STUDENTS|SYS_C0013073|"SPECIALTY_ID" IS NOT NULL
-CHECK|STUDENTS|SYS_C0013074|"STUDY_YEAR_NO" IS NOT NULL
-CHECK|STUDENTS|SYS_C0013075|"EMAIL" IS NOT NULL
+CHECK|STUDENTS|SYS_C0013214|"FACULTY_NUMBER" IS NOT NULL
+CHECK|STUDENTS|SYS_C0013215|"FIRST_NAME" IS NOT NULL
+CHECK|STUDENTS|SYS_C0013216|"LAST_NAME" IS NOT NULL
+CHECK|STUDENTS|SYS_C0013217|"SPECIALTY_ID" IS NOT NULL
+CHECK|STUDENTS|SYS_C0013218|"STUDY_YEAR_NO" IS NOT NULL
+CHECK|STUDENTS|SYS_C0013219|"EMAIL" IS NOT NULL
 CHECK|STUDY_YEARS|STUDY_YEARS_LABEL_CK|trim(year_label) is not null
 CHECK|STUDY_YEARS|STUDY_YEARS_NO_CK|study_year_no > 0 and study_year_no = trunc(study_year_no)
-CHECK|STUDY_YEARS|SYS_C0013047|"STUDY_YEAR_NO" IS NOT NULL
-CHECK|STUDY_YEARS|SYS_C0013048|"YEAR_LABEL" IS NOT NULL
-CHECK|TEACHERS|SYS_C0013083|"TEACHER_ID" IS NOT NULL
-CHECK|TEACHERS|SYS_C0013084|"FIRST_NAME" IS NOT NULL
-CHECK|TEACHERS|SYS_C0013085|"LAST_NAME" IS NOT NULL
-CHECK|TEACHERS|SYS_C0013086|"TITLE_ID" IS NOT NULL
-CHECK|TEACHERS|SYS_C0013087|"PHONE" IS NOT NULL
-CHECK|TEACHERS|SYS_C0013088|"EMAIL" IS NOT NULL
+CHECK|STUDY_YEARS|SYS_C0013191|"STUDY_YEAR_NO" IS NOT NULL
+CHECK|STUDY_YEARS|SYS_C0013192|"YEAR_LABEL" IS NOT NULL
+CHECK|TEACHERS|SYS_C0013227|"TEACHER_ID" IS NOT NULL
+CHECK|TEACHERS|SYS_C0013228|"FIRST_NAME" IS NOT NULL
+CHECK|TEACHERS|SYS_C0013229|"LAST_NAME" IS NOT NULL
+CHECK|TEACHERS|SYS_C0013230|"TITLE_ID" IS NOT NULL
+CHECK|TEACHERS|SYS_C0013231|"PHONE" IS NOT NULL
+CHECK|TEACHERS|SYS_C0013232|"EMAIL" IS NOT NULL
 CHECK|TEACHERS|TEACHERS_EMAIL_CK|email like '%_@_%._%'
 CHECK|TEACHERS|TEACHERS_FIRST_NAME_CK|trim(first_name) is not null
 CHECK|TEACHERS|TEACHERS_ID_CK|teacher_id > 0 and teacher_id = trunc(teacher_id)
@@ -1276,13 +1585,25 @@ OBJECT|PACKAGE|UNIVERSITY_API|VALID
 OBJECT|PACKAGE BODY|TEACHER_GRADING|VALID
 OBJECT|PACKAGE BODY|UNIVERSITY_API|VALID
 OBJECT|PROCEDURE|ACADEMIC_REPORT|VALID
+OBJECT|PROCEDURE|ACADEMIC_TITLE_DEL|VALID
+OBJECT|PROCEDURE|ACADEMIC_TITLE_INS|VALID
+OBJECT|PROCEDURE|ACADEMIC_TITLE_UPD|VALID
+OBJECT|PROCEDURE|CURRICULUM_DEL|VALID
+OBJECT|PROCEDURE|CURRICULUM_INS|VALID
+OBJECT|PROCEDURE|CURRICULUM_UPD|VALID
+OBJECT|PROCEDURE|DISCIPLINE_DEL|VALID
 OBJECT|PROCEDURE|DISCIPLINE_INS|VALID
 OBJECT|PROCEDURE|DISCIPLINE_TEACHER_DEL|VALID
 OBJECT|PROCEDURE|DISCIPLINE_TEACHER_INS|VALID
+OBJECT|PROCEDURE|DISCIPLINE_TEACHER_UPD|VALID
 OBJECT|PROCEDURE|DISCIPLINE_UPD|VALID
 OBJECT|PROCEDURE|FIND_DISCIPLINE|VALID
 OBJECT|PROCEDURE|FIND_STUDENT|VALID
+OBJECT|PROCEDURE|GRADE_DEL|VALID
 OBJECT|PROCEDURE|GRADE_INS|VALID
+OBJECT|PROCEDURE|GRADE_SCALE_DEL|VALID
+OBJECT|PROCEDURE|GRADE_SCALE_INS|VALID
+OBJECT|PROCEDURE|GRADE_SCALE_UPD|VALID
 OBJECT|PROCEDURE|GRADE_UPD|VALID
 OBJECT|PROCEDURE|LIST_ACADEMIC_TITLES|VALID
 OBJECT|PROCEDURE|LIST_CURRICULUM|VALID
@@ -1295,8 +1616,20 @@ OBJECT|PROCEDURE|LIST_STUDENTS|VALID
 OBJECT|PROCEDURE|LIST_STUDY_YEARS|VALID
 OBJECT|PROCEDURE|LIST_TEACHERS|VALID
 OBJECT|PROCEDURE|LIST_TEACHING_ASSIGNMENTS|VALID
+OBJECT|PROCEDURE|SEMESTER_DEL|VALID
+OBJECT|PROCEDURE|SEMESTER_INS|VALID
+OBJECT|PROCEDURE|SEMESTER_UPD|VALID
+OBJECT|PROCEDURE|SPECIALTY_DEL|VALID
+OBJECT|PROCEDURE|SPECIALTY_INS|VALID
+OBJECT|PROCEDURE|SPECIALTY_UPD|VALID
+OBJECT|PROCEDURE|STUDENT_DEL|VALID
 OBJECT|PROCEDURE|STUDENT_INS|VALID
 OBJECT|PROCEDURE|STUDENT_UPD|VALID
+OBJECT|PROCEDURE|STUDY_YEAR_DEL|VALID
+OBJECT|PROCEDURE|STUDY_YEAR_INS|VALID
+OBJECT|PROCEDURE|STUDY_YEAR_UPD|VALID
+OBJECT|PROCEDURE|TEACHER_CURRICULA_INS|VALID
+OBJECT|PROCEDURE|TEACHER_DEL|VALID
 OBJECT|PROCEDURE|TEACHER_DISCIPLINES|VALID
 OBJECT|PROCEDURE|TEACHER_INS|VALID
 OBJECT|PROCEDURE|TEACHER_UPD|VALID

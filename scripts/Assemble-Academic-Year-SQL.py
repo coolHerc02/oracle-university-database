@@ -1,14 +1,19 @@
 """Current build; older migration scripts remain frozen release artifacts."""
 from pathlib import Path
+import re
 R=Path(__file__).resolve().parents[1]
 def read(n):return (R/'sql'/n).read_text(encoding='utf-8')
 order=['01_schema.sql','02_programs.sql','10_standalone_programs.sql','20_teacher_grading.sql','03_seed_data.sql','25_curriculum_example.sql','07_validation.sql','11_lesson_demo.sql','12_lesson_validation.sql','16_many_teachers_validation.sql','17_many_teachers_demo.sql','18_crud_all_tables.sql','19_crud_validation.sql','22_grade_teacher_validation.sql','23_curriculum_validation.sql']
 if (R/'sql/34_cursor_procedures_each_table.sql').exists():order.insert(order.index('03_seed_data.sql'),'34_cursor_procedures_each_table.sql')
+if (R/'sql/37_standalone_crud.sql').exists():order.insert(order.index('03_seed_data.sql'),'37_standalone_crud.sql')
 if (R/'sql/27_academic_year_validation.sql').exists():order.append('27_academic_year_validation.sql')
 if (R/'sql/31_teacher_select_rules_validation.sql').exists():order.append('31_teacher_select_rules_validation.sql')
 if (R/'sql/36_cursor_procedures_validation.sql').exists():order.append('36_cursor_procedures_validation.sql')
+for n in ['38_standalone_crud_validation.sql','40_completion_validation.sql']:
+ if (R/'sql'/n).exists():order.append(n)
 order.append('08_schema_snapshot.sql')
-(R/'sql/13_build.sql').write_text('\n'.join('-- SOURCE: '+n+'\n'+read(n) for n in order)+'\nprompt FULL_BUILD_COMPLETED\n',encoding='utf-8',newline='\n')
+# A cold build owns a dedicated empty session and must stop on any test failure.
+(R/'sql/13_build.sql').write_text('\n'.join('-- SOURCE: '+n+'\n'+read(n).replace('whenever sqlerror continue none','whenever sqlerror exit sql.sqlcode rollback') for n in order)+'\nprompt FULL_BUILD_COMPLETED\n',encoding='utf-8',newline='\n')
 sql='''-- One-time upgrade from the eleven-table curriculum release.
 -- Back up first: Oracle DDL commits implicitly. Existing data are preserved.
 set define off
@@ -55,7 +60,9 @@ prompt ACADEMIC_YEAR_MIGRATION_COMPLETED
 if not (R/'sql/26_migrate_academic_year.sql').exists():
  (R/'sql/26_migrate_academic_year.sql').write_text(sql,encoding='utf-8',newline='\n')
 if (R/'sql/31_teacher_select_rules_validation.sql').exists():
- update='''-- Reporting-only update for the current eleven-table academic-year release.
+ update='''-- Program refresh for an already aligned current academic-year release.
+-- For an upgrade from before 3 December 2026 use 41_update_completion.sql instead:
+-- it also installs all standalone CRUD objects and aligns the approved sample load.
 -- Oracle CREATE OR REPLACE commits DDL; run after finishing your own transaction.
 set define off
 set serveroutput on
@@ -84,3 +91,13 @@ s=read('01_schema.sql');ddl=s[s.index('create table specialties'):s.index('creat
 ddl+=s[s.index('comment on table specialties'):s.index('prompt UNIVERSITY_SCHEMA_READY')]
 (R/'models/university_import.sql').write_text(ddl,encoding='utf-8',newline='\n')
 print('ACADEMIC_YEAR_BUILD_AND_MIGRATION_ASSEMBLED')
+if (R/'sql/37_standalone_crud.sql').exists():
+ completion='''-- Current eleven-table PL/SQL completion, including the approved sample assignment.
+-- DDL commits implicitly: use a separate session after finishing pending work.
+-- Existing grades and their authors are retained. Historical migrations remain frozen.
+'''+ '\n'.join(read(n) for n in ['02_programs.sql','10_standalone_programs.sql','20_teacher_grading.sql','37_standalone_crud.sql'])
+ completion+='\n'+'\n'.join(re.findall(r"^comment on (?:table|column) .*?;$",read('01_schema.sql'),re.M))+'\n'+read('43_align_example_load.sql')
+ completion=completion.replace('whenever sqlerror continue none','whenever sqlerror exit sql.sqlcode rollback')
+ completion+='\ncommit;\nprompt CRUD_AUTHORIZATION_COMPLETION_INSTALLED\n'
+ (R/'sql/41_update_completion.sql').write_text(completion,encoding='utf-8',newline='\n')
+ print('CRUD_AUTHORIZATION_UPDATE_ASSEMBLED')

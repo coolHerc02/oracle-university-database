@@ -212,18 +212,18 @@ comment on table study_years is 'Permitted current study years and their display
 comment on table semesters is 'Global semester number and its study year/term mapping.';
 comment on table grade_scale is 'Bulgarian integer grade scale 2-6 with labels and passing status.';
 comment on table students is 'Students. Each must have grades in at least two distinct disciplines after a completed operation.';
-comment on table teachers is 'Teachers. Each must lead at least two distinct disciplines after a completed operation.';
+comment on table teachers is 'Teachers. Each must lead at least two distinct catalogue disciplines in every academic year with appointments, after a completed operation.';
 comment on table disciplines is 'Course catalogue. Semester belongs to the specialty curriculum, not to this catalogue.';
 comment on table curriculum is 'One course in a specialty curriculum and its semester. Each entry has one or more assigned teachers.';
-comment on table discipline_teachers is 'Teaching assignments per specialty curriculum entry. Composite PK prevents duplicate pairs. Each curriculum entry has a teacher; each teacher leads at least two distinct catalogue disciplines.';
-comment on table grades is 'One mandatory grade and date for every recorded student-discipline pair. Corrections use UPDATE.';
+comment on table discipline_teachers is 'Teaching assignments per curriculum, teacher and academic year. Composite PK prevents duplicate triples. Every active teacher-year has two distinct catalogue disciplines.';
+comment on table grades is 'One current grade and date per student-curriculum. Corrections use UPDATE and retain the original author; a co-teacher cannot change or delete it.';
 
 comment on column students.faculty_number is 'Text identifier preserving leading zeroes and letters.';
 comment on column students.middle_name is 'Optional middle or patronymic name.';
 comment on column teachers.phone is 'Text phone number preserving prefix, plus sign and leading zeroes.';
 comment on column semesters.term_no is 'First or second semester within the study year.';
 comment on column grades.grade_date is 'Date of the examination/grade.';
-comment on column grades.teacher_id is 'Responsible grading teacher. Must be assigned to the same discipline. Teacher sessions derive this identity from SESSION_USER.';
+comment on column grades.teacher_id is 'Original grading author. Assignment must match curriculum and academic year. Corrections retain the author; co-teachers cannot update or delete this grade. Teacher identity comes from SESSION_USER.';
 comment on column grade_scale.is_passing is '0 for grade 2; 1 for grades 3 through 6.';
 
 prompt UNIVERSITY_SCHEMA_READY
@@ -319,6 +319,12 @@ create or replace package university_api as
     );
     type t_grade_list is table of t_grade_input index by pls_integer;
 
+    type t_curriculum_input is record(specialty_id number,discipline_id number,semester_no number,teacher_id number,academic_year number);
+    type t_curriculum_list is table of t_curriculum_input index by pls_integer;
+    procedure add_curricula(p_items t_curriculum_list,p_ids out sys.odcinumberlist);
+    procedure assign_teacher_year(p_teacher number,p_year number,p_curricula sys.odcinumberlist);
+    procedure unassign_teacher_year(p_teacher number,p_year number);
+    procedure create_teacher_for_curricula(p_first varchar2,p_middle varchar2,p_last varchar2,p_title number,p_phone varchar2,p_email varchar2,p_curricula sys.odcinumberlist,p_year number,p_teacher out number);
     function write_allowed return boolean;
     procedure backfill_grade_teachers;
     procedure migrate_legacy_curriculum;
@@ -362,19 +368,19 @@ create or replace package university_api as
     );
     procedure add_discipline(
         p_name varchar2, p_semester_no number, p_teacher_id number,
-        p_discipline_id out number,p_academic_year number default null
+        p_discipline_id out number,p_academic_year number default null,p_specialty number default null
     );
     procedure update_discipline(
         p_discipline_id number, p_name varchar2,
         p_semester_no number default null
     );
-    procedure assign_teacher(p_discipline_id number, p_teacher_id number,p_academic_year number default null);
-    procedure unassign_teacher(p_discipline_id number, p_teacher_id number,p_academic_year number default null);
-    procedure replace_teacher(p_discipline_id number, p_old_teacher_id number, p_new_teacher_id number,p_academic_year number default null);
+    procedure assign_teacher(p_discipline_id number, p_teacher_id number,p_academic_year number default null,p_specialty number default null);
+    procedure unassign_teacher(p_discipline_id number, p_teacher_id number,p_academic_year number default null,p_specialty number default null);
+    procedure replace_teacher(p_discipline_id number, p_old_teacher_id number, p_new_teacher_id number,p_academic_year number default null,p_specialty number default null);
     procedure create_teacher_for_disciplines(
         p_first_name varchar2, p_middle_name varchar2, p_last_name varchar2,
         p_title_id number, p_phone varchar2, p_email varchar2,
-        p_discipline_ids sys.odcinumberlist, p_teacher_id out number, p_academic_year number default null
+        p_discipline_ids sys.odcinumberlist, p_teacher_id out number, p_academic_year number default null,p_specialty number default null
     );
     procedure set_grade(
         p_faculty_number varchar2, p_discipline_id number,
@@ -403,6 +409,11 @@ create or replace package body university_api as
     begin
       select count(*) into n from teachers t where (select count(distinct c.discipline_id) from discipline_teachers dt join curriculum c on c.curriculum_id=dt.curriculum_id where dt.teacher_id=t.teacher_id)<2;
       if n>0 then raise_application_error(-20041,'Every teacher needs TWO distinct catalogue disciplines.');end if;
+      select count(*) into n from (
+        select dt.teacher_id,dt.academic_year from discipline_teachers dt join curriculum c on c.curriculum_id=dt.curriculum_id
+        group by dt.teacher_id,dt.academic_year having count(distinct c.discipline_id)<2
+      );
+      if n>0 then raise_application_error(-20175,'Every active teacher-year needs TWO distinct catalogue disciplines. Assign the year as a bundle.');end if;
       select count(*) into n from curriculum c where not exists(select 1 from discipline_teachers dt where dt.curriculum_id=c.curriculum_id);
       if n>0 then raise_application_error(-20047,'Every curriculum entry needs a teacher.');end if;
       select count(*) into n from students s where (select count(*) from grades g where g.faculty_number=s.faculty_number)<2;
@@ -455,32 +466,40 @@ create or replace package body university_api as
       return assignment_year(p_id,p_teacher,p_year);
     end;
 
+    function unique_specialty(p_specialty number) return number is n number;r number;
+    begin
+      if p_specialty is not null then return p_specialty;end if;
+      select count(*),min(specialty_id) into n,r from specialties;
+      if n<>1 then raise_application_error(-20173,'Specify specialty explicitly.');end if;
+      return r;
+    end;
+    function unique_curriculum(p_discipline number,p_specialty number) return number is n number;r number;
+    begin
+      select count(*),min(curriculum_id) into n,r from curriculum
+      where discipline_id=p_discipline and (p_specialty is null or specialty_id=p_specialty);
+      if n>1 then raise_application_error(-20173,'Multiple specialty curricula: specify specialty or use a curriculum method.');end if;
+      return nvl(r,-1); -- preserves the actual FK/missing-assignment errors
+    end;
     function resolve_grade_teacher(p_discipline_id number,p_teacher_id number,p_year number) return number is
-        l_teacher number; l_count number;
+        l_teacher number;l_count number;
     begin
         if sys_context('USERENV','SESSION_USER')=sys_context('USERENV','CURRENT_USER') then
-            -- Schema owner is the administrator. NULL keeps legacy demo calls
-            -- compatible by selecting a documented sample-data assignment.
             l_teacher:=p_teacher_id;
             if l_teacher is null then
-                select min(teacher_id) into l_teacher from discipline_teachers where curriculum_id=p_discipline_id and academic_year=p_year;
+                select count(*),min(teacher_id) into l_count,l_teacher from discipline_teachers
+                where curriculum_id=p_discipline_id and academic_year=p_year;
+                if l_count>1 then raise_application_error(-20174,'Multiple appointed teachers: specify grading teacher explicitly.');end if;
             end if;
         else
             select min(teacher_id) into l_teacher from teachers
             where sys_context('USERENV','SESSION_USER')='UP_TEACHER_'||to_char(teacher_id,'TM9');
-            if l_teacher is null then raise_application_error(-20100,'No teacher mapped to this authenticated Oracle login.'); end if;
-            if p_teacher_id is not null and p_teacher_id<>l_teacher then
-                raise_application_error(-20101,'Cannot impersonate another teacher.');
-            end if;
+            if l_teacher is null then raise_application_error(-20100,'No teacher mapped to this authenticated Oracle login.');end if;
+            if p_teacher_id is not null and p_teacher_id<>l_teacher then raise_application_error(-20101,'Cannot impersonate another teacher.');end if;
         end if;
         select count(*) into l_count from discipline_teachers
         where curriculum_id=p_discipline_id and teacher_id=l_teacher and academic_year=p_year;
         if l_count<>1 then
-            if sys_context('USERENV','SESSION_USER')=sys_context('USERENV','CURRENT_USER') then
-                -- Return an impossible non-null key so the actual composite FK
-                -- raises ORA-02291; never simulate system errors with RAISE_APPLICATION_ERROR.
-                return nvl(l_teacher,-1);
-            end if;
+            if sys_context('USERENV','SESSION_USER')=sys_context('USERENV','CURRENT_USER') then return nvl(l_teacher,-1);end if;
             raise_application_error(-20102,'This teacher does not teach this discipline.');
         end if;
         return l_teacher;
@@ -511,7 +530,7 @@ create or replace package body university_api as
     procedure add_curriculum(p_specialty number,p_discipline number,p_semester number,p_teacher number,p_id out number,p_academic_year number default null) is
     begin
       begin_change;p_id:=curriculum_seq.nextval;
-      insert into curriculum values(p_id,p_specialty,p_discipline,p_semester);
+      insert into curriculum(curriculum_id,specialty_id,discipline_id,semester_no) values(p_id,p_specialty,p_discipline,p_semester);
       insert into discipline_teachers(curriculum_id,teacher_id,academic_year) values(p_id,p_teacher,nvl(p_academic_year,current_academic_year));finish_change;
     exception when others then cancel_change;raise;
     end;
@@ -550,7 +569,15 @@ create or replace package body university_api as
       begin_change;
       select count(*) into n from students s join curriculum c on c.specialty_id=s.specialty_id where s.faculty_number=p_number and c.curriculum_id=p_id;
       if n<>1 then raise_application_error(-20140,'Grade curriculum must match the student specialty.');end if;
-      y:=grade_year(p_number,p_id,p_academic_year,p_teacher);t:=resolve_grade_teacher(p_id,p_teacher,y);
+      y:=grade_year(p_number,p_id,p_academic_year,p_teacher);
+      -- Existing author is retained when the administrator omits a teacher.
+      -- Authenticated teachers can never take over a colleague's grade.
+      select count(*),min(teacher_id) into n,t from grades where faculty_number=p_number and curriculum_id=p_id;
+      if n=1 and p_teacher is not null and t<>p_teacher then
+        raise_application_error(-20176,'Only the original grading teacher may change this grade.');
+      end if;
+      if n=1 and p_teacher is null then t:=resolve_grade_teacher(p_id,t,y);
+      else t:=resolve_grade_teacher(p_id,p_teacher,y);end if;
       merge into grades g using(select p_number f,p_id c from dual) x on(g.faculty_number=x.f and g.curriculum_id=x.c)
       when matched then update set grade_value=p_grade,grade_date=trunc(p_date),teacher_id=t
       when not matched then insert(faculty_number,curriculum_id,grade_value,grade_date,teacher_id,academic_year) values(p_number,p_id,p_grade,trunc(p_date),t,y);
@@ -588,7 +615,7 @@ create or replace package body university_api as
         p_title_id number, p_phone varchar2, p_email varchar2,
         p_disciplines t_discipline_list,
         p_teacher_id out number, p_discipline_ids out sys.odcinumberlist
-    ) is
+    ) is l_specialty number;
     begin
         begin_change;
         if p_disciplines.count < 2 or p_disciplines.first <> 1
@@ -603,8 +630,9 @@ create or replace package body university_api as
             p_discipline_ids.extend;
             p_discipline_ids(i) := disciplines_seq.nextval;
             insert into disciplines(discipline_id,discipline_name) values(p_discipline_ids(i),p_disciplines(i).discipline_name);
+            l_specialty:=unique_specialty(p_disciplines(i).specialty_id);
             insert into curriculum(curriculum_id,specialty_id,discipline_id,semester_no)
-            select curriculum_seq.nextval,nvl(p_disciplines(i).specialty_id,(select min(specialty_id) from specialties)),p_discipline_ids(i),p_disciplines(i).semester_no from dual;
+            values(curriculum_seq.nextval,l_specialty,p_discipline_ids(i),p_disciplines(i).semester_no);
             insert into discipline_teachers(curriculum_id,teacher_id,academic_year)
             select curriculum_id,p_teacher_id,nvl(p_disciplines(i).academic_year,current_academic_year) from curriculum where discipline_id=p_discipline_ids(i);
         end loop;
@@ -703,11 +731,11 @@ create or replace package body university_api as
         raise;
     end;
 
-    procedure add_discipline(p_name varchar2,p_semester_no number,p_teacher_id number,p_discipline_id out number,p_academic_year number default null) is cid number;
+    procedure add_discipline(p_name varchar2,p_semester_no number,p_teacher_id number,p_discipline_id out number,p_academic_year number default null,p_specialty number default null) is cid number;sp number;
     begin
-      begin_change;p_discipline_id:=disciplines_seq.nextval;cid:=curriculum_seq.nextval;
+      begin_change;sp:=unique_specialty(p_specialty);p_discipline_id:=disciplines_seq.nextval;cid:=curriculum_seq.nextval;
       insert into disciplines(discipline_id,discipline_name) values(p_discipline_id,p_name);
-      insert into curriculum select cid,min(specialty_id),p_discipline_id,p_semester_no from specialties;
+      insert into curriculum(curriculum_id,specialty_id,discipline_id,semester_no) values(cid,sp,p_discipline_id,p_semester_no);
       insert into discipline_teachers(curriculum_id,teacher_id,academic_year) values(cid,p_teacher_id,nvl(p_academic_year,current_academic_year));finish_change;
     exception when others then cancel_change;raise;
     end;
@@ -721,28 +749,28 @@ create or replace package body university_api as
     exception when others then cancel_change;raise;
     end;
 
-    procedure assign_teacher(p_discipline_id number,p_teacher_id number,p_academic_year number default null) is c number;
+    procedure assign_teacher(p_discipline_id number,p_teacher_id number,p_academic_year number default null,p_specialty number default null) is c number;
     begin
-      select min(curriculum_id) into c from curriculum where discipline_id=p_discipline_id;
+      c:=unique_curriculum(p_discipline_id,p_specialty);
       assign_curriculum_teacher(nvl(c,-1),p_teacher_id,p_academic_year);
     end;
 
-    procedure unassign_teacher(p_discipline_id number,p_teacher_id number,p_academic_year number default null) is c number;
+    procedure unassign_teacher(p_discipline_id number,p_teacher_id number,p_academic_year number default null,p_specialty number default null) is c number;
     begin
-      select min(curriculum_id) into c from curriculum where discipline_id=p_discipline_id;
+      c:=unique_curriculum(p_discipline_id,p_specialty);
       unassign_curriculum_teacher(nvl(c,-1),p_teacher_id,p_academic_year);
     end;
 
-    procedure replace_teacher(p_discipline_id number,p_old_teacher_id number,p_new_teacher_id number,p_academic_year number default null) is c number;
+    procedure replace_teacher(p_discipline_id number,p_old_teacher_id number,p_new_teacher_id number,p_academic_year number default null,p_specialty number default null) is c number;
     begin
-      select min(curriculum_id) into c from curriculum where discipline_id=p_discipline_id;
+      c:=unique_curriculum(p_discipline_id,p_specialty);
       replace_curriculum_teacher(nvl(c,-1),p_old_teacher_id,p_new_teacher_id,p_academic_year);
     end;
 
     procedure create_teacher_for_disciplines(
         p_first_name varchar2, p_middle_name varchar2, p_last_name varchar2,
         p_title_id number, p_phone varchar2, p_email varchar2,
-        p_discipline_ids sys.odcinumberlist, p_teacher_id out number, p_academic_year number default null
+        p_discipline_ids sys.odcinumberlist, p_teacher_id out number, p_academic_year number default null,p_specialty number default null
     ) is
         l_count pls_integer; l_curriculum number; l_year number;
     begin
@@ -754,12 +782,54 @@ create or replace package body university_api as
         insert into teachers(teacher_id,first_name,middle_name,last_name,title_id,phone,email)
         values(p_teacher_id,p_first_name,p_middle_name,p_last_name,p_title_id,p_phone,p_email);
         for i in 1..l_count loop
-            select nvl(min(curriculum_id),-1) into l_curriculum from curriculum where discipline_id=p_discipline_ids(i);
+            l_curriculum:=unique_curriculum(p_discipline_ids(i),p_specialty);
             l_year:=assignment_year(l_curriculum,null,p_academic_year);
             insert into discipline_teachers(curriculum_id,teacher_id,academic_year) values(l_curriculum,p_teacher_id,l_year);
         end loop;
         finish_change;
     exception when others then cancel_change; raise;
+    end;
+
+    procedure add_curricula(p_items t_curriculum_list,p_ids out sys.odcinumberlist) is
+    begin
+      begin_change;
+      if p_items.count=0 or p_items.first<>1 or p_items.last<>p_items.count then raise_application_error(-20030,'Supply consecutive curriculum entries.');end if;
+      p_ids:=sys.odcinumberlist();
+      for i in 1..p_items.count loop
+        p_ids.extend;p_ids(i):=curriculum_seq.nextval;
+        insert into curriculum(curriculum_id,specialty_id,discipline_id,semester_no) values(p_ids(i),p_items(i).specialty_id,p_items(i).discipline_id,p_items(i).semester_no);
+        insert into discipline_teachers(curriculum_id,teacher_id,academic_year) values(p_ids(i),p_items(i).teacher_id,p_items(i).academic_year);
+      end loop;
+      finish_change;
+    exception when others then cancel_change;raise;
+    end;
+    procedure assign_teacher_year(p_teacher number,p_year number,p_curricula sys.odcinumberlist) is n number;
+    begin
+      begin_change;
+      begin n:=p_curricula.count;exception when collection_is_null then n:=0;end;
+      if n<2 then raise_application_error(-20030,'Supply at least two curriculum entries for a new teacher-year.');end if;
+      for i in 1..n loop insert into discipline_teachers(curriculum_id,teacher_id,academic_year) values(p_curricula(i),p_teacher,p_year);end loop;
+      finish_change;
+    exception when others then cancel_change;raise;
+    end;
+    procedure unassign_teacher_year(p_teacher number,p_year number) is
+    begin
+      begin_change;
+      delete from discipline_teachers where teacher_id=p_teacher and academic_year=p_year;
+      if sql%rowcount=0 then raise_application_error(-20072,'Teacher-year appointments not found.');end if;
+      finish_change;
+    exception when others then cancel_change;raise;
+    end;
+    procedure create_teacher_for_curricula(p_first varchar2,p_middle varchar2,p_last varchar2,p_title number,p_phone varchar2,p_email varchar2,p_curricula sys.odcinumberlist,p_year number,p_teacher out number) is n number;
+    begin
+      begin_change;
+      begin n:=p_curricula.count;exception when collection_is_null then n:=0;end;
+      if n<2 then raise_application_error(-20030,'Supply at least two explicit curriculum entries.');end if;
+      p_teacher:=teachers_seq.nextval;
+      insert into teachers(teacher_id,first_name,middle_name,last_name,title_id,phone,email) values(p_teacher,p_first,p_middle,p_last,p_title,p_phone,p_email);
+      for i in 1..n loop insert into discipline_teachers(curriculum_id,teacher_id,academic_year) values(p_curricula(i),p_teacher,p_year);end loop;
+      finish_change;
+    exception when others then cancel_change;raise;
     end;
 
     procedure set_grade(p_faculty_number varchar2,p_discipline_id number,p_grade_value number,p_grade_date date,p_teacher_id number default null,p_academic_year number default null) is
@@ -813,7 +883,11 @@ create or replace package body university_api as
     procedure get_academic_report(p_faculty_number varchar2, p_result out sys_refcursor) is
     begin
         open p_result for
-        select * from v_academic_report where faculty_number = p_faculty_number
+        select faculty_number,student_name,student_email,specialty_name,study_year_no,year_label,
+               discipline_name,semester_no,teacher_count,teacher_name,academic_title,teacher_phone,teacher_email,
+               grade_value,grade_label,grade_date,is_passing,academic_year,academic_year_label,
+               grading_teacher_name,grading_teacher_title,grading_teacher_phone,grading_teacher_email,average_grade
+        from v_academic_report where faculty_number = p_faculty_number
         order by semester_no, discipline_name, discipline_id;
     end;
 
@@ -982,10 +1056,11 @@ create or replace procedure student_ins(
  p_first students.first_name%type, p_middle students.middle_name%type, p_last students.last_name%type,
  p_specialty students.specialty_id%type, p_year students.study_year_no%type, p_email students.email%type,
  p_discipline1 disciplines.discipline_id%type, p_grade1 grades.grade_value%type, p_date1 grades.grade_date%type,
- p_discipline2 disciplines.discipline_id%type, p_grade2 grades.grade_value%type, p_date2 grades.grade_date%type,p_academic_year number default null
+ p_discipline2 disciplines.discipline_id%type, p_grade2 grades.grade_value%type, p_date2 grades.grade_date%type,p_academic_year number default null,p_teacher1 number default null,p_teacher2 number default null
 ) as
  l_grades university_api.t_grade_list;
 begin
+ l_grades(1).teacher_id:=p_teacher1;l_grades(2).teacher_id:=p_teacher2;
  l_grades(1).discipline_id:=p_discipline1; l_grades(1).grade_value:=p_grade1; l_grades(1).grade_date:=p_date1;l_grades(1).academic_year:=p_academic_year;
  l_grades(2).discipline_id:=p_discipline2; l_grades(2).grade_value:=p_grade2; l_grades(2).grade_date:=p_date2;l_grades(2).academic_year:=p_academic_year;
  university_api.create_student(p_number,p_first,p_middle,p_last,p_specialty,p_year,p_email,l_grades);
@@ -1006,11 +1081,12 @@ create or replace procedure teacher_ins(
  p_name1 disciplines.discipline_name%type, p_semester1 curriculum.semester_no%type,
  p_name2 disciplines.discipline_name%type, p_semester2 curriculum.semester_no%type,
  p_teacher_id out teachers.teacher_id%type,
- p_discipline1 out disciplines.discipline_id%type, p_discipline2 out disciplines.discipline_id%type,p_academic_year number default null
+ p_discipline1 out disciplines.discipline_id%type, p_discipline2 out disciplines.discipline_id%type,p_academic_year number default null,p_specialty number default null
 ) as
  l_disciplines university_api.t_discipline_list;
  l_ids sys.odcinumberlist;
 begin
+ l_disciplines(1).specialty_id:=p_specialty;l_disciplines(2).specialty_id:=p_specialty;
  l_disciplines(1).discipline_name:=p_name1; l_disciplines(1).semester_no:=p_semester1;l_disciplines(1).academic_year:=p_academic_year;
  l_disciplines(2).discipline_name:=p_name2; l_disciplines(2).semester_no:=p_semester2;l_disciplines(2).academic_year:=p_academic_year;
  university_api.create_teacher(p_first,p_middle,p_last,p_title,p_phone,p_email,l_disciplines,p_teacher_id,l_ids);
@@ -1028,10 +1104,10 @@ end;
 /
 create or replace procedure discipline_ins(
  p_name disciplines.discipline_name%type, p_semester curriculum.semester_no%type,
- p_teacher teachers.teacher_id%type, p_id out disciplines.discipline_id%type,p_academic_year number default null
+ p_teacher teachers.teacher_id%type, p_id out disciplines.discipline_id%type,p_academic_year number default null,p_specialty number default null
 ) as
 begin
- university_api.add_discipline(p_name,p_semester,p_teacher,p_id,p_academic_year);
+ university_api.add_discipline(p_name,p_semester,p_teacher,p_id,p_academic_year,p_specialty);
 end;
 /
 create or replace procedure discipline_upd(
@@ -1046,7 +1122,7 @@ end;
 -- Acquire the same writer locks before checking existence to avoid races.
 create or replace procedure grade_ins(
  p_number grades.faculty_number%type, p_discipline disciplines.discipline_id%type,
- p_grade grades.grade_value%type, p_date grades.grade_date%type, p_academic_year number default null
+ p_grade grades.grade_value%type, p_date grades.grade_date%type, p_academic_year number default null,p_teacher number default null
 ) as
  l_count number;
 begin
@@ -1054,7 +1130,7 @@ begin
  lock table students, teachers, disciplines, curriculum, discipline_teachers, grades in exclusive mode nowait;
  select count(*) into l_count from grades where faculty_number=p_number and curriculum_id=university_api.curriculum_for(p_number,p_discipline);
  if l_count<>0 then raise_application_error(-20061,'Grade already exists; use GRADE_UPD.'); end if;
- university_api.set_grade(p_number,p_discipline,p_grade,p_date,p_academic_year=>p_academic_year);
+ university_api.set_grade(p_number,p_discipline,p_grade,p_date,p_teacher,p_academic_year);
 exception when others then
  rollback to grade_procedure_change;
  raise;
@@ -1062,7 +1138,7 @@ end;
 /
 create or replace procedure grade_upd(
  p_number grades.faculty_number%type, p_discipline disciplines.discipline_id%type,
- p_grade grades.grade_value%type, p_date grades.grade_date%type, p_academic_year number default null
+ p_grade grades.grade_value%type, p_date grades.grade_date%type, p_academic_year number default null,p_teacher number default null
 ) as
  l_count number;
 begin
@@ -1070,7 +1146,7 @@ begin
  lock table students, teachers, disciplines, curriculum, discipline_teachers, grades in exclusive mode nowait;
  select count(*) into l_count from grades where faculty_number=p_number and curriculum_id=university_api.curriculum_for(p_number,p_discipline);
  if l_count=0 then raise_application_error(-20062,'Grade does not exist; use GRADE_INS.'); end if;
- university_api.set_grade(p_number,p_discipline,p_grade,p_date,p_academic_year=>p_academic_year);
+ university_api.set_grade(p_number,p_discipline,p_grade,p_date,p_teacher,p_academic_year);
 exception when others then
  rollback to grade_procedure_change;
  raise;
@@ -1157,16 +1233,19 @@ begin
  dbms_output.put_line('Discipline matches: '||l_count);
 end;
 /
-create or replace procedure teacher_disciplines(p_teacher teachers.teacher_id%type) as
+-- Search by meaningful contact information; no surrogate ID in the filter/output.
+create or replace procedure teacher_disciplines(p_email teachers.email%type) as
  cursor cur_disciplines is
   select d.discipline_name,sp.specialty_name,c.semester_no,dt.academic_year
-  from disciplines d join curriculum c on c.discipline_id=d.discipline_id join discipline_teachers dt on dt.curriculum_id=c.curriculum_id
-  join specialties sp on sp.specialty_id=c.specialty_id
-  where dt.teacher_id=p_teacher order by sp.specialty_name,c.semester_no,d.discipline_name,dt.academic_year;
+  from disciplines d join curriculum c on c.discipline_id=d.discipline_id
+  join discipline_teachers dt on dt.curriculum_id=c.curriculum_id
+  join specialties sp on sp.specialty_id=c.specialty_id join teachers t on t.teacher_id=dt.teacher_id
+  where upper(t.email)=upper(trim(p_email)) order by sp.specialty_name,c.semester_no,d.discipline_name,dt.academic_year;
  l_exists number;
 begin
- select count(*) into l_exists from teachers where teacher_id=p_teacher;
- if l_exists=0 then raise_application_error(-20045,'Teacher not found.'); end if;
+ select count(*) into l_exists from teachers where upper(email)=upper(trim(p_email));
+ if l_exists=0 then raise_application_error(-20045,'Teacher not found.');end if;
+ if l_exists>1 then raise_application_error(-20177,'Teacher email is ambiguous. Correct contact data.');end if;
  for r in cur_disciplines loop
   dbms_output.put_line(r.discipline_name||' | semester '||r.semester_no||' | '||r.specialty_name||' | academic year '||r.academic_year||'/'||(r.academic_year+1));
  end loop;
@@ -1193,7 +1272,7 @@ after insert on grades
 for each row
 begin
  dbms_output.put_line('AFTER INSERT: student='||:new.faculty_number||
-  ', academic_year='||:new.academic_year||', curriculum='||:new.curriculum_id||', grade='||:new.grade_value||' (transaction pending)');
+  ', academic_year='||:new.academic_year||', grade='||:new.grade_value||' (transaction pending)');
 end;
 /
 
@@ -1236,6 +1315,12 @@ create or replace package body teacher_grading as
         if n<>1 then raise_application_error(-20102,'This teacher does not teach this discipline.'); end if;
         return t;
     end;
+    procedure require_own_grade(p_student varchar2,p_discipline number,p_teacher number) is author number;
+    begin
+      select teacher_id into author from grades where faculty_number=p_student and curriculum_id=university_api.curriculum_for(p_student,p_discipline);
+      if author<>p_teacher then raise_application_error(-20176,'Only the original grading teacher may update or delete this grade.');end if;
+    exception when no_data_found then raise_application_error(-20062,'Grade does not exist.');
+    end;
     procedure insert_grade(p_student varchar2,p_discipline number,p_grade number,p_date date,p_academic_year number default null) is t number;n number;
     begin
         savepoint teacher_grade_change;
@@ -1253,6 +1338,7 @@ create or replace package body teacher_grading as
         t:=assigned_teacher(p_student,p_discipline,p_academic_year);
         select count(*) into n from grades where faculty_number=p_student and curriculum_id=university_api.curriculum_for(p_student,p_discipline);
         if n<>1 then raise_application_error(-20062,'Grade does not exist; use INSERT_GRADE.'); end if;
+        require_own_grade(p_student,p_discipline,t);
         university_api.set_grade(p_student,p_discipline,p_grade,p_date,t,p_academic_year);
     exception when others then rollback to teacher_grade_change;raise;
     end;
@@ -1261,15 +1347,19 @@ create or replace package body teacher_grading as
         savepoint teacher_grade_change;
         lock table students,teachers,disciplines,curriculum,discipline_teachers,grades in exclusive mode nowait;
         t:=assigned_teacher(p_student,p_discipline,p_academic_year);
+        require_own_grade(p_student,p_discipline,t);
         university_api.delete_grade(p_student,p_discipline,p_academic_year);
     exception when others then rollback to teacher_grade_change;raise;
     end;
     procedure read_grades(p_result out sys_refcursor,p_academic_year number default null) is t number;
     begin
         t:=current_teacher_id;
-        open p_result for select r.* from v_academic_report r
-        where exists(select 1 from discipline_teachers dt where dt.curriculum_id=r.curriculum_id and dt.teacher_id=t and dt.academic_year=r.academic_year)
-        and (p_academic_year is null or r.academic_year=p_academic_year)
+        open p_result for select r.faculty_number,r.student_name,r.student_email,r.specialty_name,r.study_year_no,r.year_label,
+          r.discipline_name,r.semester_no,r.teacher_count,r.teacher_name,r.academic_title,r.teacher_phone,r.teacher_email,
+          r.grade_value,r.grade_label,r.grade_date,r.is_passing,r.academic_year,r.academic_year_label,
+          r.grading_teacher_name,r.grading_teacher_title,r.grading_teacher_phone,r.grading_teacher_email,r.average_grade from v_academic_report r
+        join discipline_teachers permission on permission.curriculum_id=r.curriculum_id and permission.teacher_id=t and permission.academic_year=r.academic_year
+        where (p_academic_year is null or r.academic_year=p_academic_year)
         order by r.faculty_number,r.semester_no,r.discipline_name,r.discipline_id;
     end;
 end teacher_grading;
@@ -1817,6 +1907,177 @@ begin
 end;
 /
 
+-- SOURCE: 37_standalone_crud.sql
+-- Install in a separate session after finishing any pending transaction.
+-- Oracle DDL commits implicitly. These procedures themselves never COMMIT.
+-- ID parameters are internal write keys, not report output/search filters.
+set define off
+set serveroutput on
+whenever sqlerror exit sql.sqlcode rollback
+begin
+ if user<>'UNIVERSITY_PROJECT' then raise_application_error(-20000,'Use UNIVERSITY_PROJECT.');end if;
+end;
+/
+
+create or replace procedure specialty_ins(p_name specialties.specialty_name%type,p_key out specialties.specialty_id%type) authid definer as
+begin
+ insert into specialties(specialty_name) values(p_name) returning specialty_id into p_key;
+end;
+/
+create or replace procedure specialty_upd(p_key specialties.specialty_id%type,p_name specialties.specialty_name%type) authid definer as
+begin
+ update specialties set specialty_name=p_name where specialty_id=p_key;
+ if sql%rowcount<>1 then raise_application_error(-20080,'SPECIALTIES row not found.');end if;
+end;
+/
+create or replace procedure specialty_del(p_key specialties.specialty_id%type) authid definer as
+begin
+ delete from specialties where specialty_id=p_key;
+ if sql%rowcount<>1 then raise_application_error(-20080,'SPECIALTIES row not found.');end if;
+end;
+/
+
+create or replace procedure academic_title_ins(p_name academic_titles.title_name%type,p_key out academic_titles.title_id%type) authid definer as
+begin
+ insert into academic_titles(title_name) values(p_name) returning title_id into p_key;
+end;
+/
+create or replace procedure academic_title_upd(p_key academic_titles.title_id%type,p_name academic_titles.title_name%type) authid definer as
+begin
+ update academic_titles set title_name=p_name where title_id=p_key;
+ if sql%rowcount<>1 then raise_application_error(-20080,'ACADEMIC_TITLES row not found.');end if;
+end;
+/
+create or replace procedure academic_title_del(p_key academic_titles.title_id%type) authid definer as
+begin
+ delete from academic_titles where title_id=p_key;
+ if sql%rowcount<>1 then raise_application_error(-20080,'ACADEMIC_TITLES row not found.');end if;
+end;
+/
+
+create or replace procedure study_year_ins(p_key study_years.study_year_no%type,p_label study_years.year_label%type) authid definer as
+begin
+ insert into study_years(study_year_no,year_label) values(p_key,p_label);
+end;
+/
+create or replace procedure study_year_upd(p_key study_years.study_year_no%type,p_label study_years.year_label%type) authid definer as
+begin
+ update study_years set year_label=p_label where study_year_no=p_key;
+ if sql%rowcount<>1 then raise_application_error(-20080,'STUDY_YEARS row not found.');end if;
+end;
+/
+create or replace procedure study_year_del(p_key study_years.study_year_no%type) authid definer as
+begin
+ delete from study_years where study_year_no=p_key;
+ if sql%rowcount<>1 then raise_application_error(-20080,'STUDY_YEARS row not found.');end if;
+end;
+/
+
+create or replace procedure semester_ins(p_key semesters.semester_no%type,p_year semesters.study_year_no%type,p_term semesters.term_no%type) authid definer as
+begin
+ insert into semesters(semester_no,study_year_no,term_no) values(p_key,p_year,p_term);
+end;
+/
+create or replace procedure semester_upd(p_key semesters.semester_no%type,p_year semesters.study_year_no%type,p_term semesters.term_no%type,p_new_key semesters.semester_no%type default null) authid definer as
+begin
+ update semesters set study_year_no=p_year,term_no=p_term,semester_no=nvl(p_new_key,p_key) where semester_no=p_key;
+ if sql%rowcount<>1 then raise_application_error(-20080,'SEMESTERS row not found.');end if;
+end;
+/
+create or replace procedure semester_del(p_key semesters.semester_no%type) authid definer as
+begin
+ delete from semesters where semester_no=p_key;
+ if sql%rowcount<>1 then raise_application_error(-20080,'SEMESTERS row not found.');end if;
+end;
+/
+
+create or replace procedure grade_scale_ins(p_key grade_scale.grade_value%type,p_label grade_scale.grade_label%type,p_passing grade_scale.is_passing%type) authid definer as
+begin
+ insert into grade_scale(grade_value,grade_label,is_passing) values(p_key,p_label,p_passing);
+end;
+/
+create or replace procedure grade_scale_upd(p_key grade_scale.grade_value%type,p_label grade_scale.grade_label%type,p_passing grade_scale.is_passing%type) authid definer as
+begin
+ update grade_scale set grade_label=p_label,is_passing=p_passing where grade_value=p_key;
+ if sql%rowcount<>1 then raise_application_error(-20080,'GRADE_SCALE row not found.');end if;
+end;
+/
+create or replace procedure grade_scale_del(p_key grade_scale.grade_value%type) authid definer as
+begin
+ delete from grade_scale where grade_value=p_key;
+ if sql%rowcount<>1 then raise_application_error(-20080,'GRADE_SCALE row not found.');end if;
+end;
+/
+
+create or replace procedure student_del(p_number students.faculty_number%type) authid definer as
+begin
+ university_api.delete_student(p_number);
+end;
+/
+
+create or replace procedure teacher_del(p_teacher teachers.teacher_id%type) authid definer as
+begin
+ university_api.delete_teacher(p_teacher);
+end;
+/
+
+create or replace procedure discipline_del(p_discipline disciplines.discipline_id%type) authid definer as
+begin
+ university_api.delete_discipline(p_discipline);
+end;
+/
+
+create or replace procedure grade_del(p_number grades.faculty_number%type,p_discipline disciplines.discipline_id%type,p_academic_year number default null) authid definer as
+begin
+ university_api.delete_grade(p_number,p_discipline,p_academic_year);
+end;
+/
+
+create or replace procedure curriculum_ins(p_specialty curriculum.specialty_id%type,p_discipline curriculum.discipline_id%type,p_semester curriculum.semester_no%type,p_teacher teachers.teacher_id%type,p_id out curriculum.curriculum_id%type,p_academic_year number default null) authid definer as
+begin
+ university_api.add_curriculum(p_specialty,p_discipline,p_semester,p_teacher,p_id,p_academic_year);
+end;
+/
+
+create or replace procedure curriculum_upd(p_id curriculum.curriculum_id%type,p_semester curriculum.semester_no%type) authid definer as
+begin
+ university_api.update_curriculum(p_id,p_semester);
+end;
+/
+
+create or replace procedure curriculum_del(p_id curriculum.curriculum_id%type) authid definer as
+begin
+ university_api.delete_curriculum(p_id);
+end;
+/
+
+create or replace procedure discipline_teacher_upd(p_curriculum discipline_teachers.curriculum_id%type,p_old_teacher teachers.teacher_id%type,p_new_teacher teachers.teacher_id%type,p_academic_year number default null) authid definer as
+begin
+ university_api.replace_curriculum_teacher(p_curriculum,p_old_teacher,p_new_teacher,p_academic_year);
+end;
+/
+
+create or replace procedure teacher_curricula_ins(p_first teachers.first_name%type,p_middle teachers.middle_name%type,p_last teachers.last_name%type,p_title teachers.title_id%type,p_phone teachers.phone%type,p_email teachers.email%type,p_curricula sys.odcinumberlist,p_academic_year number,p_teacher out teachers.teacher_id%type) authid definer as
+begin
+ university_api.create_teacher_for_curricula(p_first,p_middle,p_last,p_title,p_phone,p_email,p_curricula,p_academic_year,p_teacher);
+end;
+/
+
+begin
+ dbms_utility.compile_schema(schema=>user,compile_all=>false);
+ for e in(select name,line,text from user_errors order by name,sequence) loop
+  dbms_output.put_line(e.name||':'||e.line||' '||e.text);
+ end loop;
+end;
+/
+declare n number;
+begin
+ select count(*) into n from user_objects where status<>'VALID';
+ if n<>0 then raise_application_error(-20050,'Invalid CRUD objects.');end if;
+ dbms_output.put_line('STANDALONE_CRUD_COMPILED: 24 added procedures; 49 standalone procedures in total');
+end;
+/
+
 -- SOURCE: 03_seed_data.sql
 -- Fictional educational data. Run once after 01_schema.sql and 02_programs.sql.
 set define off
@@ -1871,49 +2132,49 @@ declare
  l_ids t_ids;
 begin
  l_disciplines.delete;
- l_disciplines(1).discipline_name := unistr('\041c\0430\0442\0435\043c\0430\0442\0438\043a\0430'); l_disciplines(1).semester_no := 1; l_disciplines(1).academic_year:=2025;
- l_disciplines(2).discipline_name := unistr('\0410\043b\0433\043e\0440\0438\0442\043c\0438'); l_disciplines(2).semester_no := 2; l_disciplines(2).academic_year:=2025;
- l_disciplines(3).discipline_name := unistr('\0414\0438\0441\043a\0440\0435\0442\043d\0430 \043c\0430\0442\0435\043c\0430\0442\0438\043a\0430'); l_disciplines(3).semester_no := 2; l_disciplines(3).academic_year:=2025;
+ l_disciplines(1).discipline_name := unistr('\041c\0430\0442\0435\043c\0430\0442\0438\043a\0430'); l_disciplines(1).semester_no:=1;l_disciplines(1).specialty_id:=1; l_disciplines(1).academic_year:=2025;
+ l_disciplines(2).discipline_name := unistr('\0410\043b\0433\043e\0440\0438\0442\043c\0438'); l_disciplines(2).semester_no:=2;l_disciplines(2).specialty_id:=1; l_disciplines(2).academic_year:=2025;
+ l_disciplines(3).discipline_name := unistr('\0414\0438\0441\043a\0440\0435\0442\043d\0430 \043c\0430\0442\0435\043c\0430\0442\0438\043a\0430'); l_disciplines(3).semester_no:=2;l_disciplines(3).specialty_id:=1; l_disciplines(3).academic_year:=2025;
  university_api.create_teacher(unistr('\041f\0435\0442\044a\0440'),unistr('\0418\0432\0430\043d\043e\0432'),unistr('\041d\0438\043a\043e\043b\043e\0432'),4,'+359000000001','teacher1@university.example',l_disciplines,l_teacher_id,l_created_ids);
  l_ids(1) := l_created_ids(1);
  l_ids(2) := l_created_ids(2);
  l_ids(3) := l_created_ids(3);
  l_disciplines.delete;
- l_disciplines(1).discipline_name := unistr('\0411\0430\0437\0438 \043e\0442 \0434\0430\043d\043d\0438'); l_disciplines(1).semester_no := 3; l_disciplines(1).academic_year:=2025;
- l_disciplines(2).discipline_name := unistr('SQL \043f\0440\043e\0433\0440\0430\043c\0438\0440\0430\043d\0435'); l_disciplines(2).semester_no := 4; l_disciplines(2).academic_year:=2025;
- l_disciplines(3).discipline_name := unistr('\041c\043e\0434\0435\043b\0438\0440\0430\043d\0435 \043d\0430 \0434\0430\043d\043d\0438'); l_disciplines(3).semester_no := 3; l_disciplines(3).academic_year:=2025;
+ l_disciplines(1).discipline_name := unistr('\0411\0430\0437\0438 \043e\0442 \0434\0430\043d\043d\0438'); l_disciplines(1).semester_no:=3;l_disciplines(1).specialty_id:=1; l_disciplines(1).academic_year:=2025;
+ l_disciplines(2).discipline_name := unistr('SQL \043f\0440\043e\0433\0440\0430\043c\0438\0440\0430\043d\0435'); l_disciplines(2).semester_no:=4;l_disciplines(2).specialty_id:=1; l_disciplines(2).academic_year:=2025;
+ l_disciplines(3).discipline_name := unistr('\041c\043e\0434\0435\043b\0438\0440\0430\043d\0435 \043d\0430 \0434\0430\043d\043d\0438'); l_disciplines(3).semester_no:=3;l_disciplines(3).specialty_id:=1; l_disciplines(3).academic_year:=2025;
  university_api.create_teacher(unistr('\041c\0430\0440\0438\044f'),unistr('\041f\0435\0442\0440\043e\0432\0430'),unistr('\0413\0435\043e\0440\0433\0438\0435\0432\0430'),3,'+359000000002','teacher2@university.example',l_disciplines,l_teacher_id,l_created_ids);
  l_ids(4) := l_created_ids(1);
  l_ids(5) := l_created_ids(2);
  l_ids(6) := l_created_ids(3);
  l_disciplines.delete;
- l_disciplines(1).discipline_name := unistr('\041e\043f\0435\0440\0430\0446\0438\043e\043d\043d\0438 \0441\0438\0441\0442\0435\043c\0438'); l_disciplines(1).semester_no := 3; l_disciplines(1).academic_year:=2025;
- l_disciplines(2).discipline_name := unistr('\041a\043e\043c\043f\044e\0442\044a\0440\043d\0438 \043c\0440\0435\0436\0438'); l_disciplines(2).semester_no := 4; l_disciplines(2).academic_year:=2025;
+ l_disciplines(1).discipline_name := unistr('\041e\043f\0435\0440\0430\0446\0438\043e\043d\043d\0438 \0441\0438\0441\0442\0435\043c\0438'); l_disciplines(1).semester_no:=3;l_disciplines(1).specialty_id:=1; l_disciplines(1).academic_year:=2025;
+ l_disciplines(2).discipline_name := unistr('\041a\043e\043c\043f\044e\0442\044a\0440\043d\0438 \043c\0440\0435\0436\0438'); l_disciplines(2).semester_no:=4;l_disciplines(2).specialty_id:=1; l_disciplines(2).academic_year:=2025;
  university_api.create_teacher(unistr('\0418\0432\0430\043d'),unistr('\041a\043e\043b\0435\0432'),unistr('\0414\0438\043c\0438\0442\0440\043e\0432'),2,'+359000000003','teacher3@university.example',l_disciplines,l_teacher_id,l_created_ids);
  l_ids(7) := l_created_ids(1);
  l_ids(8) := l_created_ids(2);
  l_disciplines.delete;
- l_disciplines(1).discipline_name := unistr('\041e\0441\043d\043e\0432\0438 \043d\0430 \0438\043a\043e\043d\043e\043c\0438\043a\0430\0442\0430'); l_disciplines(1).semester_no := 1; l_disciplines(1).academic_year:=2025;
- l_disciplines(2).discipline_name := unistr('\0421\0442\0430\0442\0438\0441\0442\0438\043a\0430'); l_disciplines(2).semester_no := 2; l_disciplines(2).academic_year:=2025;
+ l_disciplines(1).discipline_name := unistr('\041e\0441\043d\043e\0432\0438 \043d\0430 \0438\043a\043e\043d\043e\043c\0438\043a\0430\0442\0430'); l_disciplines(1).semester_no:=1;l_disciplines(1).specialty_id:=1; l_disciplines(1).academic_year:=2025;
+ l_disciplines(2).discipline_name := unistr('\0421\0442\0430\0442\0438\0441\0442\0438\043a\0430'); l_disciplines(2).semester_no:=2;l_disciplines(2).specialty_id:=1; l_disciplines(2).academic_year:=2025;
  university_api.create_teacher(unistr('\0415\043b\0435\043d\0430'),unistr('\041d\0438\043a\043e\043b\043e\0432\0430'),unistr('\0421\0442\043e\044f\043d\043e\0432\0430'),3,'+359000000004','teacher4@university.example',l_disciplines,l_teacher_id,l_created_ids);
  l_ids(9) := l_created_ids(1);
  l_ids(10) := l_created_ids(2);
  l_disciplines.delete;
- l_disciplines(1).discipline_name := unistr('\0421\043e\0444\0442\0443\0435\0440\043d\043e \0438\043d\0436\0435\043d\0435\0440\0441\0442\0432\043e'); l_disciplines(1).semester_no := 5; l_disciplines(1).academic_year:=2025;
- l_disciplines(2).discipline_name := unistr('\0423\0435\0431 \0442\0435\0445\043d\043e\043b\043e\0433\0438\0438'); l_disciplines(2).semester_no := 6; l_disciplines(2).academic_year:=2025;
+ l_disciplines(1).discipline_name := unistr('\0421\043e\0444\0442\0443\0435\0440\043d\043e \0438\043d\0436\0435\043d\0435\0440\0441\0442\0432\043e'); l_disciplines(1).semester_no:=5;l_disciplines(1).specialty_id:=1; l_disciplines(1).academic_year:=2025;
+ l_disciplines(2).discipline_name := unistr('\0423\0435\0431 \0442\0435\0445\043d\043e\043b\043e\0433\0438\0438'); l_disciplines(2).semester_no:=6;l_disciplines(2).specialty_id:=1; l_disciplines(2).academic_year:=2025;
  university_api.create_teacher(unistr('\0413\0435\043e\0440\0433\0438'),unistr('\0422\043e\0434\043e\0440\043e\0432'),unistr('\041f\0435\0442\0440\043e\0432'),4,'+359000000005','teacher5@university.example',l_disciplines,l_teacher_id,l_created_ids);
  l_ids(11) := l_created_ids(1);
  l_ids(12) := l_created_ids(2);
  l_disciplines.delete;
- l_disciplines(1).discipline_name := unistr('\0410\043d\0433\043b\0438\0439\0441\043a\0438 \0435\0437\0438\043a'); l_disciplines(1).semester_no := 1; l_disciplines(1).academic_year:=2025;
- l_disciplines(2).discipline_name := unistr('\0410\043a\0430\0434\0435\043c\0438\0447\0435\043d \0430\043d\0433\043b\0438\0439\0441\043a\0438'); l_disciplines(2).semester_no := 2; l_disciplines(2).academic_year:=2025;
+ l_disciplines(1).discipline_name := unistr('\0410\043d\0433\043b\0438\0439\0441\043a\0438 \0435\0437\0438\043a'); l_disciplines(1).semester_no:=1;l_disciplines(1).specialty_id:=1; l_disciplines(1).academic_year:=2025;
+ l_disciplines(2).discipline_name := unistr('\0410\043a\0430\0434\0435\043c\0438\0447\0435\043d \0430\043d\0433\043b\0438\0439\0441\043a\0438'); l_disciplines(2).semester_no:=2;l_disciplines(2).specialty_id:=1; l_disciplines(2).academic_year:=2025;
  university_api.create_teacher(unistr('\0410\043d\043d\0430'),unistr('\0414\0438\043c\0438\0442\0440\043e\0432\0430'),unistr('\041a\043e\043b\0435\0432\0430'),1,'+359000000006','teacher6@university.example',l_disciplines,l_teacher_id,l_created_ids);
  l_ids(13) := l_created_ids(1);
  l_ids(14) := l_created_ids(2);
  select teacher_id into l_teacher_id from teachers where email='teacher2@university.example';
- university_api.assign_teacher(l_ids(1),l_teacher_id);
+ university_api.assign_teacher(l_ids(1),l_teacher_id,p_specialty=>1);
  select teacher_id into l_teacher_id from teachers where email='teacher1@university.example';
- university_api.assign_teacher(l_ids(4),l_teacher_id);
+ university_api.assign_teacher(l_ids(4),l_teacher_id,p_specialty=>1);
  -- Explicitly copy the legacy common programme into specialties 2 and 3.
  -- Future curricula are managed separately; teacher APIs never create curricula.
  for c in(select c.*, (select min(teacher_id) from discipline_teachers dt where dt.curriculum_id=c.curriculum_id) initial_teacher
@@ -1926,100 +2187,100 @@ begin
    end loop;
  end loop;
  l_grades.delete;
- l_grades(1).discipline_id := l_ids(1); l_grades(1).grade_value := 6; l_grades(1).grade_date := date '2026-06-10';
- l_grades(2).discipline_id := l_ids(2); l_grades(2).grade_value := 6; l_grades(2).grade_date := date '2026-06-11';
- l_grades(3).discipline_id := l_ids(13); l_grades(3).grade_value := 6; l_grades(3).grade_date := date '2026-06-12';
- l_grades(4).discipline_id := l_ids(3); l_grades(4).grade_value := 6; l_grades(4).grade_date := date '2026-06-13';
+ l_grades(1).discipline_id := l_ids(1); l_grades(1).teacher_id:=1; l_grades(1).grade_value := 6; l_grades(1).grade_date := date '2026-06-10';
+ l_grades(2).discipline_id := l_ids(2); l_grades(2).teacher_id:=1; l_grades(2).grade_value := 6; l_grades(2).grade_date := date '2026-06-11';
+ l_grades(3).discipline_id := l_ids(13); l_grades(3).teacher_id:=6; l_grades(3).grade_value := 6; l_grades(3).grade_date := date '2026-06-12';
+ l_grades(4).discipline_id := l_ids(3); l_grades(4).teacher_id:=1; l_grades(4).grade_value := 6; l_grades(4).grade_date := date '2026-06-13';
  university_api.create_student('00010001',unistr('\0410\043b\0435\043a\0441\0430\043d\0434\044a\0440'),unistr('\0418\0432\0430\043d\043e\0432'),unistr('\041f\0435\0442\0440\043e\0432'),1,1,'student1@university.example',l_grades);
  l_grades.delete;
- l_grades(1).discipline_id := l_ids(1); l_grades(1).grade_value := 5; l_grades(1).grade_date := date '2026-06-10';
- l_grades(2).discipline_id := l_ids(2); l_grades(2).grade_value := 4; l_grades(2).grade_date := date '2026-06-11';
- l_grades(3).discipline_id := l_ids(13); l_grades(3).grade_value := 5; l_grades(3).grade_date := date '2026-06-12';
- l_grades(4).discipline_id := l_ids(9); l_grades(4).grade_value := 4; l_grades(4).grade_date := date '2026-06-13';
+ l_grades(1).discipline_id := l_ids(1); l_grades(1).teacher_id:=1; l_grades(1).grade_value := 5; l_grades(1).grade_date := date '2026-06-10';
+ l_grades(2).discipline_id := l_ids(2); l_grades(2).teacher_id:=1; l_grades(2).grade_value := 4; l_grades(2).grade_date := date '2026-06-11';
+ l_grades(3).discipline_id := l_ids(13); l_grades(3).teacher_id:=6; l_grades(3).grade_value := 5; l_grades(3).grade_date := date '2026-06-12';
+ l_grades(4).discipline_id := l_ids(9); l_grades(4).teacher_id:=4; l_grades(4).grade_value := 4; l_grades(4).grade_date := date '2026-06-13';
  university_api.create_student('00010002',unistr('\041c\0430\0440\0438\044f'),unistr('\0413\0435\043e\0440\0433\0438\0435\0432\0430'),unistr('\0414\0438\043c\0438\0442\0440\043e\0432\0430'),2,1,'student2@university.example',l_grades);
  l_grades.delete;
- l_grades(1).discipline_id := l_ids(1); l_grades(1).grade_value := 2; l_grades(1).grade_date := date '2026-06-10';
- l_grades(2).discipline_id := l_ids(2); l_grades(2).grade_value := 3; l_grades(2).grade_date := date '2026-06-11';
- l_grades(3).discipline_id := l_ids(13); l_grades(3).grade_value := 4; l_grades(3).grade_date := date '2026-06-12';
- l_grades(4).discipline_id := l_ids(10); l_grades(4).grade_value := 3; l_grades(4).grade_date := date '2026-06-13';
+ l_grades(1).discipline_id := l_ids(1); l_grades(1).teacher_id:=1; l_grades(1).grade_value := 2; l_grades(1).grade_date := date '2026-06-10';
+ l_grades(2).discipline_id := l_ids(2); l_grades(2).teacher_id:=1; l_grades(2).grade_value := 3; l_grades(2).grade_date := date '2026-06-11';
+ l_grades(3).discipline_id := l_ids(13); l_grades(3).teacher_id:=6; l_grades(3).grade_value := 4; l_grades(3).grade_date := date '2026-06-12';
+ l_grades(4).discipline_id := l_ids(10); l_grades(4).teacher_id:=4; l_grades(4).grade_value := 3; l_grades(4).grade_date := date '2026-06-13';
  university_api.create_student('00010003',unistr('\0418\0432\0430\043d'),unistr('\041f\0435\0442\0440\043e\0432'),unistr('\0421\0442\043e\044f\043d\043e\0432'),3,1,'student3@university.example',l_grades);
  l_grades.delete;
- l_grades(1).discipline_id := l_ids(1); l_grades(1).grade_value := 6; l_grades(1).grade_date := date '2026-06-10';
- l_grades(2).discipline_id := l_ids(2); l_grades(2).grade_value := 6; l_grades(2).grade_date := date '2026-06-11';
- l_grades(3).discipline_id := l_ids(13); l_grades(3).grade_value := 6; l_grades(3).grade_date := date '2026-06-12';
- l_grades(4).discipline_id := l_ids(3); l_grades(4).grade_value := 6; l_grades(4).grade_date := date '2026-06-13';
+ l_grades(1).discipline_id := l_ids(1); l_grades(1).teacher_id:=1; l_grades(1).grade_value := 6; l_grades(1).grade_date := date '2026-06-10';
+ l_grades(2).discipline_id := l_ids(2); l_grades(2).teacher_id:=1; l_grades(2).grade_value := 6; l_grades(2).grade_date := date '2026-06-11';
+ l_grades(3).discipline_id := l_ids(13); l_grades(3).teacher_id:=6; l_grades(3).grade_value := 6; l_grades(3).grade_date := date '2026-06-12';
+ l_grades(4).discipline_id := l_ids(3); l_grades(4).teacher_id:=1; l_grades(4).grade_value := 6; l_grades(4).grade_date := date '2026-06-13';
  university_api.create_student('00010004',unistr('\0415\043b\0435\043d\0430'),unistr('\041d\0438\043a\043e\043b\043e\0432\0430'),unistr('\0413\0435\043e\0440\0433\0438\0435\0432\0430'),1,1,'student4@university.example',l_grades);
  l_grades.delete;
- l_grades(1).discipline_id := l_ids(1); l_grades(1).grade_value := 4; l_grades(1).grade_date := date '2026-06-10';
- l_grades(2).discipline_id := l_ids(2); l_grades(2).grade_value := 5; l_grades(2).grade_date := date '2026-06-11';
- l_grades(3).discipline_id := l_ids(13); l_grades(3).grade_value := 5; l_grades(3).grade_date := date '2026-06-12';
+ l_grades(1).discipline_id := l_ids(1); l_grades(1).teacher_id:=1; l_grades(1).grade_value := 4; l_grades(1).grade_date := date '2026-06-10';
+ l_grades(2).discipline_id := l_ids(2); l_grades(2).teacher_id:=1; l_grades(2).grade_value := 5; l_grades(2).grade_date := date '2026-06-11';
+ l_grades(3).discipline_id := l_ids(13); l_grades(3).teacher_id:=6; l_grades(3).grade_value := 5; l_grades(3).grade_date := date '2026-06-12';
  university_api.create_student('00010005',unistr('\0413\0435\043e\0440\0433\0438'),unistr('\0414\0438\043c\0438\0442\0440\043e\0432'),unistr('\0418\0432\0430\043d\043e\0432'),2,1,'student5@university.example',l_grades);
  l_grades.delete;
- l_grades(1).discipline_id := l_ids(1); l_grades(1).grade_value := 2; l_grades(1).grade_date := date '2026-06-10';
- l_grades(2).discipline_id := l_ids(2); l_grades(2).grade_value := 2; l_grades(2).grade_date := date '2026-06-11';
- l_grades(3).discipline_id := l_ids(13); l_grades(3).grade_value := 3; l_grades(3).grade_date := date '2026-06-12';
- l_grades(4).discipline_id := l_ids(14); l_grades(4).grade_value := 3; l_grades(4).grade_date := date '2026-06-13';
+ l_grades(1).discipline_id := l_ids(1); l_grades(1).teacher_id:=1; l_grades(1).grade_value := 2; l_grades(1).grade_date := date '2026-06-10';
+ l_grades(2).discipline_id := l_ids(2); l_grades(2).teacher_id:=1; l_grades(2).grade_value := 2; l_grades(2).grade_date := date '2026-06-11';
+ l_grades(3).discipline_id := l_ids(13); l_grades(3).teacher_id:=6; l_grades(3).grade_value := 3; l_grades(3).grade_date := date '2026-06-12';
+ l_grades(4).discipline_id := l_ids(14); l_grades(4).teacher_id:=6; l_grades(4).grade_value := 3; l_grades(4).grade_date := date '2026-06-13';
  university_api.create_student('00010006',unistr('\0410\043d\043d\0430'),unistr('\0421\0442\043e\044f\043d\043e\0432\0430'),unistr('\041f\0435\0442\0440\043e\0432\0430'),3,1,'student6@university.example',l_grades);
  l_grades.delete;
- l_grades(1).discipline_id := l_ids(4); l_grades(1).grade_value := 5; l_grades(1).grade_date := date '2026-06-10';
- l_grades(2).discipline_id := l_ids(5); l_grades(2).grade_value := 5; l_grades(2).grade_date := date '2026-06-11';
- l_grades(3).discipline_id := l_ids(7); l_grades(3).grade_value := 5; l_grades(3).grade_date := date '2026-06-12';
- l_grades(4).discipline_id := l_ids(6); l_grades(4).grade_value := 5; l_grades(4).grade_date := date '2026-06-13';
+ l_grades(1).discipline_id := l_ids(4); l_grades(1).teacher_id:=2; l_grades(1).grade_value := 5; l_grades(1).grade_date := date '2026-06-10';
+ l_grades(2).discipline_id := l_ids(5); l_grades(2).teacher_id:=2; l_grades(2).grade_value := 5; l_grades(2).grade_date := date '2026-06-11';
+ l_grades(3).discipline_id := l_ids(7); l_grades(3).teacher_id:=3; l_grades(3).grade_value := 5; l_grades(3).grade_date := date '2026-06-12';
+ l_grades(4).discipline_id := l_ids(6); l_grades(4).teacher_id:=2; l_grades(4).grade_value := 5; l_grades(4).grade_date := date '2026-06-13';
  university_api.create_student('00010007',unistr('\041d\0438\043a\043e\043b\0430\0439'),unistr('\0410\043b\0435\043a\0441\0430\043d\0434\0440\043e\0432'),unistr('\041a\043e\043b\0435\0432'),1,2,'student7@university.example',l_grades);
  l_grades.delete;
- l_grades(1).discipline_id := l_ids(4); l_grades(1).grade_value := 6; l_grades(1).grade_date := date '2026-06-10';
- l_grades(2).discipline_id := l_ids(5); l_grades(2).grade_value := 5; l_grades(2).grade_date := date '2026-06-11';
- l_grades(3).discipline_id := l_ids(7); l_grades(3).grade_value := 5; l_grades(3).grade_date := date '2026-06-12';
+ l_grades(1).discipline_id := l_ids(4); l_grades(1).teacher_id:=2; l_grades(1).grade_value := 6; l_grades(1).grade_date := date '2026-06-10';
+ l_grades(2).discipline_id := l_ids(5); l_grades(2).teacher_id:=2; l_grades(2).grade_value := 5; l_grades(2).grade_date := date '2026-06-11';
+ l_grades(3).discipline_id := l_ids(7); l_grades(3).teacher_id:=3; l_grades(3).grade_value := 5; l_grades(3).grade_date := date '2026-06-12';
  university_api.create_student('00010008',unistr('\0412\0438\043a\0442\043e\0440\0438\044f'),unistr('\0418\0432\0430\043d\043e\0432\0430'),unistr('\041d\0438\043a\043e\043b\043e\0432\0430'),2,2,'student8@university.example',l_grades);
  l_grades.delete;
- l_grades(1).discipline_id := l_ids(4); l_grades(1).grade_value := 3; l_grades(1).grade_date := date '2026-06-10';
- l_grades(2).discipline_id := l_ids(5); l_grades(2).grade_value := 4; l_grades(2).grade_date := date '2026-06-11';
- l_grades(3).discipline_id := l_ids(7); l_grades(3).grade_value := 2; l_grades(3).grade_date := date '2026-06-12';
+ l_grades(1).discipline_id := l_ids(4); l_grades(1).teacher_id:=2; l_grades(1).grade_value := 3; l_grades(1).grade_date := date '2026-06-10';
+ l_grades(2).discipline_id := l_ids(5); l_grades(2).teacher_id:=2; l_grades(2).grade_value := 4; l_grades(2).grade_date := date '2026-06-11';
+ l_grades(3).discipline_id := l_ids(7); l_grades(3).teacher_id:=3; l_grades(3).grade_value := 2; l_grades(3).grade_date := date '2026-06-12';
  university_api.create_student('00010009',unistr('\0414\0438\043c\0438\0442\044a\0440'),unistr('\0413\0435\043e\0440\0433\0438\0435\0432'),unistr('\0422\043e\0434\043e\0440\043e\0432'),3,2,'student9@university.example',l_grades);
  l_grades.delete;
- l_grades(1).discipline_id := l_ids(4); l_grades(1).grade_value := 4; l_grades(1).grade_date := date '2026-06-10';
- l_grades(2).discipline_id := l_ids(5); l_grades(2).grade_value := 4; l_grades(2).grade_date := date '2026-06-11';
- l_grades(3).discipline_id := l_ids(7); l_grades(3).grade_value := 5; l_grades(3).grade_date := date '2026-06-12';
+ l_grades(1).discipline_id := l_ids(4); l_grades(1).teacher_id:=2; l_grades(1).grade_value := 4; l_grades(1).grade_date := date '2026-06-10';
+ l_grades(2).discipline_id := l_ids(5); l_grades(2).teacher_id:=2; l_grades(2).grade_value := 4; l_grades(2).grade_date := date '2026-06-11';
+ l_grades(3).discipline_id := l_ids(7); l_grades(3).teacher_id:=3; l_grades(3).grade_value := 5; l_grades(3).grade_date := date '2026-06-12';
  university_api.create_student('00010010',unistr('\041f\0435\0442\044f'),unistr('\041f\0435\0442\0440\043e\0432\0430'),unistr('\041a\043e\0441\0442\043e\0432\0430'),1,2,'student10@university.example',l_grades);
  l_grades.delete;
- l_grades(1).discipline_id := l_ids(4); l_grades(1).grade_value := 6; l_grades(1).grade_date := date '2026-06-10';
- l_grades(2).discipline_id := l_ids(5); l_grades(2).grade_value := 6; l_grades(2).grade_date := date '2026-06-11';
- l_grades(3).discipline_id := l_ids(7); l_grades(3).grade_value := 5; l_grades(3).grade_date := date '2026-06-12';
+ l_grades(1).discipline_id := l_ids(4); l_grades(1).teacher_id:=2; l_grades(1).grade_value := 6; l_grades(1).grade_date := date '2026-06-10';
+ l_grades(2).discipline_id := l_ids(5); l_grades(2).teacher_id:=2; l_grades(2).grade_value := 6; l_grades(2).grade_date := date '2026-06-11';
+ l_grades(3).discipline_id := l_ids(7); l_grades(3).teacher_id:=3; l_grades(3).grade_value := 5; l_grades(3).grade_date := date '2026-06-12';
  university_api.create_student('00010011',unistr('\0411\043e\0440\0438\0441'),unistr('\041d\0438\043a\043e\043b\043e\0432'),unistr('\0414\0438\043c\0438\0442\0440\043e\0432'),2,2,'student11@university.example',l_grades);
  l_grades.delete;
- l_grades(1).discipline_id := l_ids(4); l_grades(1).grade_value := 2; l_grades(1).grade_date := date '2026-06-10';
- l_grades(2).discipline_id := l_ids(5); l_grades(2).grade_value := 3; l_grades(2).grade_date := date '2026-06-11';
- l_grades(3).discipline_id := l_ids(7); l_grades(3).grade_value := 3; l_grades(3).grade_date := date '2026-06-12';
+ l_grades(1).discipline_id := l_ids(4); l_grades(1).teacher_id:=2; l_grades(1).grade_value := 2; l_grades(1).grade_date := date '2026-06-10';
+ l_grades(2).discipline_id := l_ids(5); l_grades(2).teacher_id:=2; l_grades(2).grade_value := 3; l_grades(2).grade_date := date '2026-06-11';
+ l_grades(3).discipline_id := l_ids(7); l_grades(3).teacher_id:=3; l_grades(3).grade_value := 3; l_grades(3).grade_date := date '2026-06-12';
  university_api.create_student('00010012',unistr('\0421\043e\0444\0438\044f'),unistr('\0422\043e\0434\043e\0440\043e\0432\0430'),unistr('\0418\0432\0430\043d\043e\0432\0430'),3,2,'student12@university.example',l_grades);
  l_grades.delete;
- l_grades(1).discipline_id := l_ids(11); l_grades(1).grade_value := 5; l_grades(1).grade_date := date '2026-06-10';
- l_grades(2).discipline_id := l_ids(12); l_grades(2).grade_value := 5; l_grades(2).grade_date := date '2026-06-11';
- l_grades(3).discipline_id := l_ids(8); l_grades(3).grade_value := 4; l_grades(3).grade_date := date '2026-06-12';
+ l_grades(1).discipline_id := l_ids(11); l_grades(1).teacher_id:=5; l_grades(1).grade_value := 5; l_grades(1).grade_date := date '2026-06-10';
+ l_grades(2).discipline_id := l_ids(12); l_grades(2).teacher_id:=5; l_grades(2).grade_value := 5; l_grades(2).grade_date := date '2026-06-11';
+ l_grades(3).discipline_id := l_ids(8); l_grades(3).teacher_id:=3; l_grades(3).grade_value := 4; l_grades(3).grade_date := date '2026-06-12';
  university_api.create_student('00010013',unistr('\041c\0430\0440\0442\0438\043d'),unistr('\041a\043e\043b\0435\0432'),unistr('\041f\0435\0442\0440\043e\0432'),1,3,'student13@university.example',l_grades);
  l_grades.delete;
- l_grades(1).discipline_id := l_ids(11); l_grades(1).grade_value := 4; l_grades(1).grade_date := date '2026-06-10';
- l_grades(2).discipline_id := l_ids(12); l_grades(2).grade_value := 6; l_grades(2).grade_date := date '2026-06-11';
- l_grades(3).discipline_id := l_ids(8); l_grades(3).grade_value := 5; l_grades(3).grade_date := date '2026-06-12';
+ l_grades(1).discipline_id := l_ids(11); l_grades(1).teacher_id:=5; l_grades(1).grade_value := 4; l_grades(1).grade_date := date '2026-06-10';
+ l_grades(2).discipline_id := l_ids(12); l_grades(2).teacher_id:=5; l_grades(2).grade_value := 6; l_grades(2).grade_date := date '2026-06-11';
+ l_grades(3).discipline_id := l_ids(8); l_grades(3).teacher_id:=3; l_grades(3).grade_value := 5; l_grades(3).grade_date := date '2026-06-12';
  university_api.create_student('00010014',unistr('\0414\0435\0441\0438\0441\043b\0430\0432\0430'),unistr('\0414\0438\043c\0438\0442\0440\043e\0432\0430'),unistr('\0421\0442\043e\044f\043d\043e\0432\0430'),2,3,'student14@university.example',l_grades);
  l_grades.delete;
- l_grades(1).discipline_id := l_ids(11); l_grades(1).grade_value := 3; l_grades(1).grade_date := date '2026-06-10';
- l_grades(2).discipline_id := l_ids(12); l_grades(2).grade_value := 2; l_grades(2).grade_date := date '2026-06-11';
- l_grades(3).discipline_id := l_ids(8); l_grades(3).grade_value := 4; l_grades(3).grade_date := date '2026-06-12';
+ l_grades(1).discipline_id := l_ids(11); l_grades(1).teacher_id:=5; l_grades(1).grade_value := 3; l_grades(1).grade_date := date '2026-06-10';
+ l_grades(2).discipline_id := l_ids(12); l_grades(2).teacher_id:=5; l_grades(2).grade_value := 2; l_grades(2).grade_date := date '2026-06-11';
+ l_grades(3).discipline_id := l_ids(8); l_grades(3).teacher_id:=3; l_grades(3).grade_value := 4; l_grades(3).grade_date := date '2026-06-12';
  university_api.create_student('00010015',unistr('\0425\0440\0438\0441\0442\043e'),unistr('\0418\0432\0430\043d\043e\0432'),unistr('\041d\0438\043a\043e\043b\043e\0432'),3,3,'student15@university.example',l_grades);
  l_grades.delete;
- l_grades(1).discipline_id := l_ids(11); l_grades(1).grade_value := 6; l_grades(1).grade_date := date '2026-06-10';
- l_grades(2).discipline_id := l_ids(12); l_grades(2).grade_value := 5; l_grades(2).grade_date := date '2026-06-11';
- l_grades(3).discipline_id := l_ids(8); l_grades(3).grade_value := 6; l_grades(3).grade_date := date '2026-06-12';
+ l_grades(1).discipline_id := l_ids(11); l_grades(1).teacher_id:=5; l_grades(1).grade_value := 6; l_grades(1).grade_date := date '2026-06-10';
+ l_grades(2).discipline_id := l_ids(12); l_grades(2).teacher_id:=5; l_grades(2).grade_value := 5; l_grades(2).grade_date := date '2026-06-11';
+ l_grades(3).discipline_id := l_ids(8); l_grades(3).teacher_id:=3; l_grades(3).grade_value := 6; l_grades(3).grade_date := date '2026-06-12';
  university_api.create_student('00010016',unistr('\0420\0430\043b\0438\0446\0430'),unistr('\0413\0435\043e\0440\0433\0438\0435\0432\0430'),unistr('\041a\043e\0441\0442\043e\0432\0430'),1,3,'student16@university.example',l_grades);
  l_grades.delete;
- l_grades(1).discipline_id := l_ids(11); l_grades(1).grade_value := 5; l_grades(1).grade_date := date '2026-06-10';
- l_grades(2).discipline_id := l_ids(12); l_grades(2).grade_value := 5; l_grades(2).grade_date := date '2026-06-11';
- l_grades(3).discipline_id := l_ids(8); l_grades(3).grade_value := 5; l_grades(3).grade_date := date '2026-06-12';
+ l_grades(1).discipline_id := l_ids(11); l_grades(1).teacher_id:=5; l_grades(1).grade_value := 5; l_grades(1).grade_date := date '2026-06-10';
+ l_grades(2).discipline_id := l_ids(12); l_grades(2).teacher_id:=5; l_grades(2).grade_value := 5; l_grades(2).grade_date := date '2026-06-11';
+ l_grades(3).discipline_id := l_ids(8); l_grades(3).teacher_id:=3; l_grades(3).grade_value := 5; l_grades(3).grade_date := date '2026-06-12';
  university_api.create_student('00010017',unistr('\041f\0430\0432\0435\043b'),unistr('\0421\0442\043e\044f\043d\043e\0432'),unistr('\041a\043e\043b\0435\0432'),2,3,'student17@university.example',l_grades);
  l_grades.delete;
- l_grades(1).discipline_id := l_ids(11); l_grades(1).grade_value := 2; l_grades(1).grade_date := date '2026-06-10';
- l_grades(2).discipline_id := l_ids(12); l_grades(2).grade_value := 3; l_grades(2).grade_date := date '2026-06-11';
- l_grades(3).discipline_id := l_ids(8); l_grades(3).grade_value := 4; l_grades(3).grade_date := date '2026-06-12';
+ l_grades(1).discipline_id := l_ids(11); l_grades(1).teacher_id:=5; l_grades(1).grade_value := 2; l_grades(1).grade_date := date '2026-06-10';
+ l_grades(2).discipline_id := l_ids(12); l_grades(2).teacher_id:=5; l_grades(2).grade_value := 3; l_grades(2).grade_date := date '2026-06-11';
+ l_grades(3).discipline_id := l_ids(8); l_grades(3).teacher_id:=3; l_grades(3).grade_value := 4; l_grades(3).grade_date := date '2026-06-12';
  university_api.create_student('00010018',unistr('\0419\043e\0430\043d\0430'),unistr('\041f\0435\0442\0440\043e\0432\0430'),unistr('\0414\0438\043c\0438\0442\0440\043e\0432\0430'),3,3,'student18@university.example',l_grades);
  university_api.validate_rules;
  dbms_output.put_line('SEED_DATA_CREATED_OK');
@@ -2040,14 +2301,22 @@ union all select 'CURRICULUM',count(*) from curriculum;
 prompt SEED_COMMITTED_OK
 
 -- SOURCE: 25_curriculum_example.sql
--- Committed fictional example requested by the owner: SA in SIT/6 and KST/4.
--- Safe to repeat: existing example rows are retained, not overwritten.
+-- Committed fictional seed, NOT a rollback-only demonstration.
+-- Run only during installation in a separate session with no pending work.
 set define off
 set serveroutput on
 whenever sqlerror exit sql.sqlcode rollback
 declare
  sit number;kst number;sa number;math number;cs number;ck number;cm number;n number;
- g university_api.t_grade_list;
+ items university_api.t_curriculum_list;ids sys.odcinumberlist;g university_api.t_grade_list;
+ procedure queue(sp number,d number,sem number) is x number;
+ begin
+  select count(*) into x from curriculum where specialty_id=sp and discipline_id=d;
+  if x=0 then
+   x:=items.count+1;items(x).specialty_id:=sp;items(x).discipline_id:=d;
+   items(x).semester_no:=sem;items(x).teacher_id:=1;items(x).academic_year:=2026;
+  end if;
+ end;
 begin
  select min(specialty_id) into sit from specialties where specialty_name=unistr('\0421\0418\0422');
  if sit is null then insert into specialties(specialty_name) values(unistr('\0421\0418\0422')) returning specialty_id into sit;end if;
@@ -2055,19 +2324,22 @@ begin
  if kst is null then insert into specialties(specialty_name) values(unistr('\041a\0421\0422')) returning specialty_id into kst;end if;
  select min(discipline_id) into sa from disciplines where discipline_name=unistr('\0421\0410');
  if sa is null then university_api.create_catalog_discipline(unistr('\0421\0410'),sa);end if;
- select min(curriculum_id) into cs from curriculum where specialty_id=sit and discipline_id=sa;
- if cs is null then university_api.add_curriculum(sit,sa,6,1,cs,2026);end if;
- select min(curriculum_id) into ck from curriculum where specialty_id=kst and discipline_id=sa;
- if ck is null then university_api.add_curriculum(kst,sa,4,1,ck,2026);end if;
- select count(*) into n from discipline_teachers where curriculum_id=ck and teacher_id=2;
- if n=0 then university_api.assign_curriculum_teacher(ck,2,2026);end if;
- select min(discipline_id) into math from disciplines where discipline_name=unistr('\041c\0430\0442\0435\043c\0430\0442\0438\043a\0430');
- for sp in(select specialty_id from specialties where specialty_id in(sit,kst)) loop
-   select min(curriculum_id) into cm from curriculum where specialty_id=sp.specialty_id and discipline_id=math;
-   if cm is null then university_api.add_curriculum(sp.specialty_id,math,1,1,cm,2026);end if;
- end loop;
- g(1).discipline_id:=sa;g(1).grade_value:=5;g(1).grade_date:=date '2026-10-20';g(1).teacher_id:=1;
- g(2).discipline_id:=math;g(2).grade_value:=6;g(2).grade_date:=date '2026-10-20';g(2).teacher_id:=1;
+ select discipline_id into math from disciplines where discipline_name=unistr('\041c\0430\0442\0435\043c\0430\0442\0438\043a\0430');
+ queue(sit,sa,6);queue(kst,sa,4);queue(sit,math,1);queue(kst,math,1);
+ if items.count>0 then university_api.add_curricula(items,ids);end if;
+ select curriculum_id into cs from curriculum where specialty_id=sit and discipline_id=sa;
+ select curriculum_id into ck from curriculum where specialty_id=kst and discipline_id=sa;
+ select curriculum_id into cm from curriculum where specialty_id=kst and discipline_id=math;
+ select count(*) into n from discipline_teachers where teacher_id=2 and academic_year=2026 and curriculum_id in(ck,cm);
+ if n=0 then university_api.assign_teacher_year(2,2026,sys.odcinumberlist(ck,cm));
+ elsif n=1 then
+  for r in(select column_value curriculum_id from table(sys.odcinumberlist(ck,cm)) x
+   where not exists(select 1 from discipline_teachers dt where dt.curriculum_id=x.column_value and dt.teacher_id=2 and dt.academic_year=2026)) loop
+   university_api.assign_curriculum_teacher(r.curriculum_id,2,2026);
+  end loop;
+ end if;
+ g(1).discipline_id:=sa;g(1).grade_value:=5;g(1).grade_date:=date '2026-10-20';g(1).teacher_id:=1;g(1).academic_year:=2026;
+ g(2).discipline_id:=math;g(2).grade_value:=6;g(2).grade_date:=date '2026-10-20';g(2).teacher_id:=1;g(2).academic_year:=2026;
  select count(*) into n from students where faculty_number='SIT-DEMO';
  if n=0 then university_api.create_student('SIT-DEMO','Demo',null,'SIT',sit,3,'sit.demo@university.example',g);end if;
  select count(*) into n from students where faculty_number='KST-DEMO';
@@ -2076,11 +2348,13 @@ begin
 end;
 /
 commit;
-select sp.specialty_name,d.discipline_name,c.semester_no,c.curriculum_id,dt.teacher_id,dt.academic_year
+select sp.specialty_name,d.discipline_name,c.semester_no,t.email teacher_email,
+ to_char(dt.academic_year,'FM0000')||'/'||to_char(dt.academic_year+1,'FM0000') academic_year_label
 from curriculum c join specialties sp on sp.specialty_id=c.specialty_id
-join disciplines d on d.discipline_id=c.discipline_id
-join discipline_teachers dt on dt.curriculum_id=c.curriculum_id
-where d.discipline_name=unistr('\0421\0410') order by sp.specialty_name,dt.teacher_id;
+join disciplines d on d.discipline_id=c.discipline_id join discipline_teachers dt on dt.curriculum_id=c.curriculum_id
+join teachers t on t.teacher_id=dt.teacher_id
+where sp.specialty_name in(unistr('\0421\0418\0422'),unistr('\041a\0421\0422'))
+order by sp.specialty_name,d.discipline_name,dt.academic_year,t.email;
 prompt CURRICULUM_EXAMPLE_READY
 
 -- SOURCE: 07_validation.sql
@@ -2103,6 +2377,7 @@ declare
    assert_true(l_error=p_expected,p_name||' (expected '||p_expected||', actual '||l_error||')');
  end;
 begin
+ savepoint suite_07;
  if user <> 'UNIVERSITY_PROJECT' then raise_application_error(-20000,'Use UNIVERSITY_PROJECT.'); end if;
  select count(*) into l_count from user_tables; assert_true(l_count=11,'Eleven project tables');
  select count(*) into l_count from user_constraints where constraint_type='R'; assert_true(l_count=12,'Twelve foreign keys');
@@ -2125,19 +2400,19 @@ begin
  select min(teacher_id) into l_target_teacher from discipline_teachers where curriculum_id=(select min(curriculum_id) from curriculum where discipline_id=l_math);
 
  expect_error(q'~declare d university_api.t_discipline_list; t number; ids sys.odcinumberlist;
- begin d(1).discipline_name:='Test'; d(1).semester_no:=1;
+ begin d(1).discipline_name:='Test'; d(1).semester_no:=1;d(1).specialty_id:=1;
  university_api.create_teacher('Test',null,'Teacher',1,'+359000000000','test@university.example',d,t,ids); end;~',
  -20030,'Reject teacher with one discipline');
  expect_error(q'~declare g university_api.t_grade_list; begin
- g(1).discipline_id:=1; g(1).grade_value:=4; g(1).grade_date:=date '2026-06-10';
+ g(1).discipline_id:=1; g(1).teacher_id:=1;g(1).grade_value:=4; g(1).grade_date:=date '2026-06-10';
  university_api.create_student('TEST-ONE','Test',null,'Student',1,1,'test@university.example',g); end;~',
  -20031,'Reject student with one discipline');
  expect_error(q'~declare g university_api.t_grade_list; begin
  select min(discipline_id) into g(1).discipline_id from disciplines where discipline_name=unistr('\041c\0430\0442\0435\043c\0430\0442\0438\043a\0430');
  select min(discipline_id) into g(2).discipline_id from disciplines where discipline_name=unistr('\0410\043b\0433\043e\0440\0438\0442\043c\0438');
- g(1).grade_value:=4; g(1).grade_date:=date '2026-06-10';
+ g(1).teacher_id:=1;g(1).grade_value:=4; g(1).grade_date:=date '2026-06-10';
  g(2).grade_value:=5; g(2).grade_date:=date '2026-06-11';
- g(2).discipline_id:=g(1).discipline_id;
+ g(2).discipline_id:=g(1).discipline_id;g(2).teacher_id:=1;
  university_api.create_student('TEST-DUP','Test',null,'Student',1,1,'test@university.example',g); end;~',
  -1,'Reject duplicate student-discipline pair');
  select count(*) into l_count from students where faculty_number='TEST-DUP';
@@ -2145,14 +2420,14 @@ begin
  expect_error(q'~declare g university_api.t_grade_list; begin
  select min(discipline_id) into g(1).discipline_id from disciplines where discipline_name=unistr('\041c\0430\0442\0435\043c\0430\0442\0438\043a\0430');
  select min(discipline_id) into g(2).discipline_id from disciplines where discipline_name=unistr('\0410\043b\0433\043e\0440\0438\0442\043c\0438');
- g(1).grade_value:=4; g(1).grade_date:=date '2026-06-10';
+ g(1).teacher_id:=1;g(1).grade_value:=4; g(1).grade_date:=date '2026-06-10';
  g(2).grade_value:=5; g(2).grade_date:=date '2026-06-11';
  university_api.create_student('00010001','Test',null,'Student',1,1,'test@university.example',g); end;~',
  -1,'Reject duplicate faculty number');
  expect_error(q'~declare g university_api.t_grade_list; begin
  select min(discipline_id) into g(1).discipline_id from disciplines where discipline_name=unistr('\041c\0430\0442\0435\043c\0430\0442\0438\043a\0430');
  select min(discipline_id) into g(2).discipline_id from disciplines where discipline_name=unistr('\0410\043b\0433\043e\0440\0438\0442\043c\0438');
- g(1).grade_value:=4; g(1).grade_date:=date '2026-06-10';
+ g(1).teacher_id:=1;g(1).grade_value:=4; g(1).grade_date:=date '2026-06-10';
  g(2).grade_value:=5; g(2).grade_date:=date '2026-06-11';
  university_api.create_student('TEST-FK','Test',null,'Student',999999,1,'test@university.example',g); end;~',
  -2291,'Reject missing specialty');
@@ -2167,13 +2442,13 @@ begin
  expect_error(q'~declare g university_api.t_grade_list; begin
  select min(discipline_id) into g(1).discipline_id from disciplines where discipline_name=unistr('\041c\0430\0442\0435\043c\0430\0442\0438\043a\0430');
  select min(discipline_id) into g(2).discipline_id from disciplines where discipline_name=unistr('\0410\043b\0433\043e\0440\0438\0442\043c\0438');
- g(1).grade_value:=4; g(1).grade_date:=date '2026-06-10';
+ g(1).teacher_id:=1;g(1).grade_value:=4; g(1).grade_date:=date '2026-06-10';
  g(2).grade_value:=5; g(2).grade_date:=date '2026-06-11';
  university_api.create_student('TEST-EMAIL','Test',null,'Student',1,1,'invalid',g); end;~',
  -2290,'Reject invalid email form');
  expect_error(q'~update students set email='direct@university.example' where faculty_number='00010001'~',
  -20020,'Direct core DML is guarded');
- expect_error('begin university_api.replace_teacher('||l_os||','||l_os_teacher||','||l_target_teacher||'); end;',
+ expect_error('begin university_api.replace_teacher('||l_os||','||l_os_teacher||','||l_target_teacher||',p_specialty=>1); end;',
  -2292,'Referenced grading assignment cannot be replaced');
  select teacher_id into l_value from discipline_teachers where curriculum_id=(select min(curriculum_id) from curriculum where discipline_id=l_os);
  assert_true(l_value=l_os_teacher,'Rejected reassignment restored original teacher');
@@ -2182,7 +2457,7 @@ begin
  -20141,'Reject grade for missing student');
  expect_error('begin university_api.set_grade(''00010001'',999999,4,date ''2026-06-10''); end;',
  -20141,'Reject grade for missing discipline');
- expect_error('begin university_api.assign_teacher('||l_os||',999999); end;',
+ expect_error('begin university_api.assign_teacher('||l_os||',999999,p_specialty=>1); end;',
  -2291,'Reject discipline with missing teacher');
  expect_error('begin university_api.update_curriculum('||university_api.curriculum_for('00010001',l_os)||',999999); end;',
  -2291,'Reject discipline with missing semester');
@@ -2221,8 +2496,8 @@ begin
  rollback to validation_rename;
 
  savepoint validation_teacher;
- l_disc(1).discipline_name:='Test A'; l_disc(1).semester_no:=1;
- l_disc(2).discipline_name:='Test B'; l_disc(2).semester_no:=2;
+ l_disc(1).discipline_name:='Test A'; l_disc(1).semester_no:=1;l_disc(1).specialty_id:=1;
+ l_disc(2).discipline_name:='Test B'; l_disc(2).semester_no:=2;l_disc(2).specialty_id:=1;
  university_api.create_teacher('Test',null,'Teacher',1,'+359000000000','test@university.example',l_disc,l_teacher,l_ids);
  select count(*) into l_count from discipline_teachers where teacher_id=l_teacher;
  assert_true(l_count=2 and l_ids.count=2,'Teacher and two disciplines created atomically');
@@ -2237,10 +2512,11 @@ begin
  assert_true(l_count=15,'Validation leaves seed discipline count unchanged');
  select count(*) into l_count from grades;
  assert_true(l_count=64,'Validation leaves seed grade count unchanged');
+ rollback to suite_07;
  dbms_output.put_line('VALIDATION_PASSED: '||l_passed||' checks');
+exception when others then rollback to suite_07;raise;
 end;
 /
-rollback;
 
 -- SOURCE: 11_lesson_demo.sql
 set define off
@@ -2252,30 +2528,32 @@ declare
  l_teacher number; l_d1 number; l_d2 number; l_d3 number;
  l_title number; l_specialty number; l_year number;
 begin
+ savepoint lesson_demo;
  select min(title_id) into l_title from academic_titles;
  select min(specialty_id) into l_specialty from specialties;
  select min(study_year_no) into l_year from study_years;
  teacher_ins('Demo',null,'Teacher',l_title,'+359000000099','demo.teacher@university.example',
-  'Demo modelling',1,'Demo databases',2,l_teacher,l_d1,l_d2);
+  'Demo modelling',1,'Demo databases',2,l_teacher,l_d1,l_d2,p_specialty=>l_specialty);
  student_ins('DEMO-LESSON','Demo',null,'Student',l_specialty,l_year,'demo.student@university.example',
   l_d1,4,date '2026-06-10',l_d2,5,date '2026-06-11');
  student_upd('DEMO-LESSON','Demo',null,'Student',l_specialty,l_year,'updated.student@university.example');
  teacher_upd(l_teacher,'Demo',null,'Teacher',l_title,'+359000000098','updated.teacher@university.example');
- discipline_ins('Demo SQL',3,l_teacher,l_d3);
+ discipline_ins('Demo SQL',3,l_teacher,l_d3,p_specialty=>l_specialty);
  discipline_upd(l_d3,'Demo SQL and PL/SQL');
  grade_ins('DEMO-LESSON',l_d3,6,date '2026-06-12');
  grade_upd('DEMO-LESSON',l_d1,5,date '2026-06-13');
  dbms_output.put_line('EXPLICIT OPEN/FETCH/CLOSE CURSOR:');
  academic_report('DEMO-LESSON');
  dbms_output.put_line('FOR CURSOR - TEACHER DISCIPLINES:');
- teacher_disciplines(l_teacher);
+ teacher_disciplines('updated.teacher@university.example');
  dbms_output.put_line('LIKE CURSOR - STUDENT KEYWORD:');
  find_student('Demo');
  dbms_output.put_line('LIKE CURSOR - DISCIPLINE KEYWORD:');
  find_discipline('PL/SQL');
+ rollback to lesson_demo;
+exception when others then rollback to lesson_demo;raise;
 end;
 /
-rollback;
 prompt LESSON_DEMO_ROLLED_BACK
 
 prompt SEEDED ACADEMIC REPORT - EXPLICIT CURSOR
@@ -2317,6 +2595,7 @@ declare
   for i in 1..l_linecount loop dbms_output.put_line(l_lines(i)); end loop;
  end;
 begin
+ savepoint suite_12;
  if user<>'UNIVERSITY_PROJECT' then raise_application_error(-20000,'Use UNIVERSITY_PROJECT.'); end if;
  select count(*) into l_count from user_objects where object_type='PROCEDURE' and status='VALID'
  and object_name in ('STUDENT_INS','STUDENT_UPD','TEACHER_INS','TEACHER_UPD','DISCIPLINE_INS','DISCIPLINE_UPD',
@@ -2334,7 +2613,7 @@ begin
  assert_true(l_lookup is not null and l_lookup>0,'BEFORE INSERT sequence trigger supplies lookup ID');
 
  teacher_ins('LESSON',null,'Teacher',l_title,'+359000000099','lesson.teacher@university.example',
- 'LESSON discipline 1',1,'LESSON discipline 2',2,l_teacher,l_d1,l_d2);
+ 'LESSON discipline 1',1,'LESSON discipline 2',2,l_teacher,l_d1,l_d2,p_specialty=>l_specialty);
  select count(*) into l_count from discipline_teachers where teacher_id=l_teacher;
  assert_true(l_count=2 and l_d1<>l_d2,'TEACHER_INS creates two distinct disciplines atomically');
  teacher_upd(l_teacher,'LESSON',null,'Updated',l_title,'+359000000098','updated.teacher@university.example');
@@ -2352,7 +2631,7 @@ begin
  and email='updated.student@university.example';
  assert_true(l_count=1,'STUDENT_UPD corrects names and email');
 
- discipline_ins('LESSON discipline 3',3,l_teacher,l_d3);
+ discipline_ins('LESSON discipline 3',3,l_teacher,l_d3,p_specialty=>l_specialty);
  select count(*) into l_count from discipline_teachers where teacher_id=l_teacher;
  assert_true(l_count=3,'DISCIPLINE_INS adds a discipline');
  discipline_upd(l_d3,'LESSON updated discipline');
@@ -2391,7 +2670,7 @@ begin
  academic_report('LESSON-STUDENT'); capture_output;
  assert_true(instr(l_text,'Student: LESSON-STUDENT LESSON Updated')>0 and instr(l_text,'Average: 4.67')>0,
  'OPEN/FETCH/CLOSE cursor prints ordered academic report and average');
- teacher_disciplines(l_teacher); capture_output;
+ teacher_disciplines('updated.teacher@university.example'); capture_output;
  assert_true(instr(l_text,'LESSON updated discipline | semester 4')>0,'FOR cursor lists teacher disciplines');
  find_student(unistr('\0410\043b\0435\043a\0441\0430\043d\0434\044a\0440')); capture_output;
  assert_true(instr(l_text,'00010001')>0 and instr(l_text,'Student matches: 1')>0,'LIKE cursor finds Cyrillic student keyword');
@@ -2399,11 +2678,11 @@ begin
  assert_true(instr(l_text,'Student matches: 0')>0,'LIKE cursor treats percent as literal text');
  find_discipline('LESSON updated'); capture_output;
  assert_true(instr(l_text,'Discipline matches: 1')>0,'LIKE cursor finds discipline keyword');
- expect_error('begin teacher_disciplines(999999); end;',-20045,'Teacher cursor rejects missing teacher');
+ expect_error('begin teacher_disciplines(''missing@university.example''); end;',-20045,'Teacher cursor rejects missing teacher');
  university_api.validate_rules;
  assert_true(not university_api.write_allowed,'Write guard inactive after successful and failed procedures');
 
- rollback;
+ rollback to suite_12;
  select count(*) into l_count from students; assert_true(l_count=20,'ROLLBACK restores twenty seed students');
  select count(*) into l_count from teachers; assert_true(l_count=6,'ROLLBACK restores six seed teachers');
  select count(*) into l_count from disciplines; assert_true(l_count=15,'ROLLBACK restores fifteen seed disciplines');
@@ -2411,7 +2690,7 @@ begin
  select count(*) into l_count from specialties; assert_true(l_count=5,'ROLLBACK removes temporary lookup');
  select count(*) into l_count from user_errors; assert_true(l_count=0,'No Oracle compilation errors');
  dbms_output.put_line('LESSON_VALIDATION_PASSED: '||l_passed||' checks');
-exception when others then rollback; raise;
+exception when others then rollback to suite_12; raise;
 end;
 /
 
@@ -2435,15 +2714,16 @@ declare
   ok(actual=wanted,label||' (expected '||wanted||', actual '||actual||')');
  end;
 begin
+ savepoint suite_16;
  if user<>'UNIVERSITY_PROJECT' then raise_application_error(-20000,'Use UNIVERSITY_PROJECT.'); end if;
- select count(*) into n from discipline_teachers;ok(n=53,'Fifty-three specialty-scoped teaching assignments');
+ select count(*) into n from discipline_teachers;ok(n=54,'Fifty-four specialty-scoped teaching assignments');
  select count(*) into n from user_tab_columns where table_name='DISCIPLINES' and column_name='TEACHER_ID';
  ok(n=0,'Discipline no longer contains a single-teacher column');
  select count(*) into n from user_cons_columns
  where constraint_name='DISCIPLINE_TEACHERS_PK' and ((column_name='CURRICULUM_ID' and position=1) or (column_name='TEACHER_ID' and position=2));
  ok(n=2,'Composite assignment PK has ordered curriculum and teacher columns');
  select count(*) into n from (select curriculum_id from discipline_teachers group by curriculum_id having count(*)>1);
- ok(n=7,'Seven curriculum entries have multiple teachers');
+ ok(n=8,'Eight curriculum entries have multiple teachers');
  select count(*) into n from curriculum d where not exists(select 1 from discipline_teachers dt where dt.curriculum_id=d.curriculum_id);
  ok(n=0,'Every curriculum entry has at least one teacher');
  select count(*) into n from teachers t where (select count(distinct c.discipline_id) from discipline_teachers dt join curriculum c on c.curriculum_id=dt.curriculum_id where dt.teacher_id=t.teacher_id)<2;
@@ -2463,97 +2743,87 @@ begin
  ok(n=1,'Academic row lists both teachers without repeating the grade');
  select count(*) into n from v_failed_exams where discipline_id=math_id;ok(n=2,'Failed students are not duplicated by teachers');
  select sum(discipline_count) into v from v_teacher_ranking;ok(v=18,'Teacher ranking counts distinct catalogue courses per teacher');
- err('begin university_api.assign_teacher('||math_id||','||teacher1||'); end;',-1,'Duplicate assignment is rejected');
- select count(*) into n from discipline_teachers;ok(n=53,'Duplicate refusal preserves all assignments');
+ err('begin university_api.assign_teacher('||math_id||','||teacher1||',p_specialty=>1); end;',-1,'Duplicate assignment is rejected');
+ select count(*) into n from discipline_teachers;ok(n=54,'Duplicate refusal preserves all assignments');
  err('insert into discipline_teachers(curriculum_id,teacher_id) values('||math_id||','||teacher6||')',-20020,'Direct assignment INSERT guarded');
  err('update discipline_teachers set teacher_id=teacher_id where curriculum_id='||math_id,-20020,'Direct assignment UPDATE guarded');
  err('delete from discipline_teachers where curriculum_id='||math_id,-20020,'Direct assignment DELETE guarded');
- err('begin university_api.assign_teacher('||math_id||',999999); end;',-2291,'Missing teacher rejected');
- err('begin university_api.assign_teacher(999999,'||teacher1||'); end;',-2291,'Missing discipline rejected');
- err('begin university_api.unassign_teacher(999999,'||teacher1||'); end;',-20072,'Missing assignment reported');
- university_api.unassign_teacher(math_id,teacher2);
+ err('begin university_api.assign_teacher('||math_id||',999999,p_specialty=>1); end;',-2291,'Missing teacher rejected');
+ err('begin university_api.assign_teacher(999999,'||teacher1||',p_specialty=>1); end;',-2291,'Missing discipline rejected');
+ err('begin university_api.unassign_teacher(999999,'||teacher1||',p_specialty=>1); end;',-20072,'Missing assignment reported');
+ university_api.unassign_teacher(math_id,teacher2,p_specialty=>1);
  select count(*) into n from discipline_teachers where curriculum_id=(select min(curriculum_id) from curriculum where discipline_id=math_id);ok(n=1,'Second teacher can be removed while minima hold');
  select count(*) into n from v_academic_report where faculty_number='00010001' and average_grade=6;ok(n=4,'Changing teacher list preserves transcript grain and average');
- err('begin university_api.unassign_teacher('||math_id||','||teacher1||'); end;',-2292,'Assignment referenced by grades cannot be removed');
+ err('begin university_api.unassign_teacher('||math_id||','||teacher1||',p_specialty=>1); end;',-2292,'Assignment referenced by grades cannot be removed');
  select count(*) into n from discipline_teachers where curriculum_id=(select min(curriculum_id) from curriculum where discipline_id=math_id) and teacher_id=teacher1;ok(n=1,'Last-teacher rejection restores assignment');
- err('begin university_api.unassign_teacher('||os_id||','||teacher3||'); end;',-2292,'Grading teacher assignment is protected by FK');
- err('begin university_api.replace_teacher('||os_id||','||teacher3||','||teacher1||'); end;',-2292,'Referenced replacement rolls back atomically');
+ err('begin university_api.unassign_teacher('||os_id||','||teacher3||',p_specialty=>1); end;',-2292,'Grading teacher assignment is protected by FK');
+ err('begin university_api.replace_teacher('||os_id||','||teacher3||','||teacher1||',p_specialty=>1); end;',-2292,'Referenced replacement rolls back atomically');
  select count(*) into n from discipline_teachers where curriculum_id=(select min(curriculum_id) from curriculum where discipline_id=os_id) and teacher_id=teacher3;ok(n=1,'Rejected replacement preserves original teacher');
  discipline_teacher_ins(math_id,teacher6);
  select count(*) into n from discipline_teachers where curriculum_id=(select min(curriculum_id) from curriculum where discipline_id=math_id) and teacher_id=teacher6;ok(n=1,'Standalone assignment INSERT succeeds');
  discipline_teacher_del(math_id,teacher6);
  select count(*) into n from discipline_teachers where curriculum_id=(select min(curriculum_id) from curriculum where discipline_id=math_id) and teacher_id=teacher6;ok(n=0,'Standalone assignment DELETE succeeds');
  university_api.create_teacher_for_disciplines('MANY &',null,'Teacher',1,'+359000000077',
- 'many.teacher@university.example',sys.odcinumberlist(math_id,alg_id),new_teacher);
+ 'many.teacher@university.example',sys.odcinumberlist(math_id,alg_id),new_teacher,p_specialty=>1);
  select count(*) into n from discipline_teachers where teacher_id=new_teacher;ok(n=2,'New teacher can join two existing disciplines');
  select count(*) into n from disciplines;ok(n=15,'Joining existing disciplines creates no duplicate disciplines');
  select count(*) into n from v_academic_report where faculty_number='00010001' and discipline_id=math_id
  and dbms_lob.instr(teacher_name,'MANY & Teacher')>0;
  ok(n=1,'CLOB teacher aggregation preserves ampersand text');
- err('declare t number; begin university_api.create_teacher_for_disciplines(''Dup'',null,''Teacher'',1,''+3590'',''dup@university.example'',sys.odcinumberlist('||math_id||','||math_id||'),t); end;',-1,'Repeated discipline in new teacher bundle rejected');
+ err('declare t number; begin university_api.create_teacher_for_disciplines(''Dup'',null,''Teacher'',1,''+3590'',''dup@university.example'',sys.odcinumberlist('||math_id||','||math_id||'),t,p_specialty=>1); end;',-1,'Repeated discipline in new teacher bundle rejected');
  select count(*) into n from teachers where email='dup@university.example';ok(n=0,'Failed bundle leaves no partial teacher');
- err('declare t number; begin university_api.create_teacher_for_disciplines(''One'',null,''Teacher'',1,''+3590'',''one@university.example'',sys.odcinumberlist('||math_id||'),t); end;',-20030,'Existing-discipline bundle needs at least two');
- err('declare t number; ids sys.odcinumberlist; begin university_api.create_teacher_for_disciplines(''Null'',null,''Teacher'',1,''+3590'',''null@university.example'',ids,t); end;',-20030,'NULL discipline list rejected');
- err('declare t number; begin university_api.create_teacher_for_disciplines(''Missing'',null,''Teacher'',1,''+3590'',''missing@university.example'',sys.odcinumberlist('||math_id||',999999),t); end;',-2291,'Missing discipline rolls back teacher bundle');
- err('begin university_api.unassign_teacher('||math_id||','||new_teacher||'); end;',-20041,'New teacher minimum remains enforced');
+ err('declare t number; begin university_api.create_teacher_for_disciplines(''One'',null,''Teacher'',1,''+3590'',''one@university.example'',sys.odcinumberlist('||math_id||'),t,p_specialty=>1); end;',-20030,'Existing-discipline bundle needs at least two');
+ err('declare t number; ids sys.odcinumberlist; begin university_api.create_teacher_for_disciplines(''Null'',null,''Teacher'',1,''+3590'',''null@university.example'',ids,t,p_specialty=>1); end;',-20030,'NULL discipline list rejected');
+ err('declare t number; begin university_api.create_teacher_for_disciplines(''Missing'',null,''Teacher'',1,''+3590'',''missing@university.example'',sys.odcinumberlist('||math_id||',999999),t,p_specialty=>1); end;',-2291,'Missing discipline rolls back teacher bundle');
+ err('begin university_api.unassign_teacher('||math_id||','||new_teacher||',p_specialty=>1); end;',-20041,'New teacher minimum remains enforced');
  university_api.update_discipline(math_id,'MANY renamed mathematics');
  select count(*) into n from discipline_teachers where curriculum_id=(select min(curriculum_id) from curriculum where discipline_id=math_id);ok(n=2,'Discipline metadata update preserves all its teachers');
  -- More than 4000 characters verifies genuine CLOB aggregation rather than LISTAGG truncation.
  for i in 1..40 loop
   university_api.create_teacher_for_disciplines(rpad('Stress'||i,60,'X'),null,rpad('Teacher',60,'Y'),1,
-   '+359000000088','stress'||i||'@university.example',sys.odcinumberlist(math_id,alg_id),new_teacher);
+   '+359000000088','stress'||i||'@university.example',sys.odcinumberlist(math_id,alg_id),new_teacher,p_specialty=>1);
  end loop;
  select count(*) into n from v_discipline_teachers where curriculum_id=(select min(curriculum_id) from curriculum where discipline_id=math_id) and dbms_lob.getlength(teacher_name)>4000;
  ok(n=1,'Teacher list safely exceeds VARCHAR2/LISTAGG limit');
  select count(*) into n from v_academic_report where faculty_number='00010001' and average_grade=6;
  ok(n=4,'Many teachers still leave four academic rows and average six');
  university_api.validate_rules;ok(not university_api.write_allowed,'Write guard reset after successes and failures');
- rollback;
- select count(*) into n from discipline_teachers;ok(n=53,'Rollback restores fifty-three assignments');
+ rollback to suite_16;
+ select count(*) into n from discipline_teachers;ok(n=54,'Rollback restores fifty-four assignments');
  select count(*) into n from teachers;ok(n=6,'Rollback restores six teachers');
  select count(*) into n from disciplines;ok(n=15,'Rollback restores fifteen disciplines');
  select count(*) into n from grades;ok(n=64,'Rollback preserves sixty-four grades');
  select count(*) into n from students;ok(n=20,'Rollback preserves twenty students');
  select count(*) into n from user_errors;ok(n=0,'No compilation errors');
  dbms_output.put_line('MANY_TEACHERS_VALIDATION_PASSED: '||passed||' checks');
-exception when others then rollback;raise;
+exception when others then rollback to suite_16;raise;
 end;
 /
 
 -- SOURCE: 17_many_teachers_demo.sql
+-- Caller-safe demonstration: only its own savepoint is rolled back.
 set define off
-set serveroutput on
-set long 1000000
-set longchunksize 32767
-set linesize 260
-set pagesize 100
+set serveroutput on size unlimited
 whenever sqlerror exit sql.sqlcode rollback
-column discipline_name format a30
-column teacher_name format a70
-column average_grade format 990.00
-prompt COMMITTED_SHARED_DISCIPLINES
-select d.discipline_name,dt.teacher_count,dt.teacher_name
-from disciplines d join v_discipline_teachers dt on dt.discipline_id=d.discipline_id
-where dt.teacher_count>1 order by d.discipline_name;
-prompt ASSIGN_AND_REMOVE_A_CO_TEACHER_THEN_ROLLBACK
-declare d number;t number;
+declare c number;t number;
 begin
- select min(discipline_id) into d from disciplines where discipline_name=unistr('\041c\0430\0442\0435\043c\0430\0442\0438\043a\0430');
+ savepoint shared_teacher_demo;
+ select c.curriculum_id into c from curriculum c join specialties s on s.specialty_id=c.specialty_id
+ join disciplines d on d.discipline_id=c.discipline_id
+ where s.specialty_name=unistr('\041a\043e\043c\043f\044e\0442\044a\0440\043d\0438 \043d\0430\0443\043a\0438')
+ and d.discipline_name=unistr('\041c\0430\0442\0435\043c\0430\0442\0438\043a\0430');
  select teacher_id into t from teachers where email='teacher6@university.example';
- discipline_teacher_ins(d,t);
+ discipline_teacher_ins(c,t,2025);
+ for r in(select discipline_name,teacher_count,grade_value,average_grade
+  from v_academic_report where faculty_number='00010001' order by semester_no,discipline_name) loop
+  dbms_output.put_line(r.discipline_name||' | teachers='||r.teacher_count||' | grade='||r.grade_value||' | average='||r.average_grade);
+ end loop;
+ discipline_teacher_del(c,t,2025);
+ rollback to shared_teacher_demo;
+ dbms_output.put_line('MANY_TEACHERS_DEMO_ROLLED_BACK');
+exception when others then rollback to shared_teacher_demo;raise;
 end;
 /
-select discipline_name,teacher_count,teacher_name,grade_value,average_grade
-from v_academic_report where faculty_number='00010001' order by semester_no,discipline_name;
-declare d number;t number;
-begin
- select min(discipline_id) into d from disciplines where discipline_name=unistr('\041c\0430\0442\0435\043c\0430\0442\0438\043a\0430');
- select teacher_id into t from teachers where email='teacher6@university.example';
- discipline_teacher_del(d,t);
-end;
-/
-rollback;
-prompt MANY_TEACHERS_DEMO_ROLLED_BACK
 
 -- SOURCE: 18_crud_all_tables.sql
 -- C=INSERT, R=SELECT, U=UPDATE, D=DELETE: one actual operation of each kind
@@ -2686,7 +2956,7 @@ begin
     -- TEACHERS: create a teacher with two existing courses, then remove him.
     university_api.create_teacher_for_disciplines('CRUD',null,'Teacher',l_title,
         '+359000009999','crud.teacher@university.example',
-        sys.odcinumberlist(l_courses(1),l_courses(2)),l_id);
+        sys.odcinumberlist(l_courses(1),l_courses(2)),l_id,p_specialty=>1);
     select count(*) into l_n from teachers where teacher_id=l_id;
     ok(l_n=1,'TEACHERS C');
     select first_name into l_name from teachers where teacher_id=l_id;
@@ -2700,7 +2970,7 @@ begin
     ok(l_n=0,'TEACHERS D');
 
     -- DISCIPLINES: no enrolled students; teacher keeps his original courses.
-    university_api.add_discipline('CRUD discipline',l_sem,l_teacher,l_discipline);
+    university_api.add_discipline('CRUD discipline',l_sem,l_teacher,l_discipline,p_specialty=>1);
     select count(*) into l_n from disciplines where discipline_id=l_discipline;
     ok(l_n=1,'DISCIPLINES C');
     select discipline_name into l_name from disciplines where discipline_id=l_discipline;
@@ -2713,6 +2983,7 @@ begin
     ok(l_n=0,'DISCIPLINES D');
 
     -- STUDENTS: create together with two mandatory grades.
+    l_grades(1).teacher_id:=1;l_grades(2).teacher_id:=1;
     l_grades(1).discipline_id:=l_courses(1); l_grades(1).grade_value:=5;
     l_grades(1).grade_date:=date '2026-10-13';
     l_grades(2).discipline_id:=l_courses(2); l_grades(2).grade_value:=6;
@@ -2748,20 +3019,20 @@ begin
     -- then delete it. Every course always keeps its original teacher(s).
     university_api.create_teacher_for_disciplines('CRUD',null,'Assignment fixture',l_title,
         '+359000009997','crud.assignment@university.example',
-        sys.odcinumberlist(l_courses(1),l_courses(2)),l_fixture_teacher);
+        sys.odcinumberlist(l_courses(1),l_courses(2)),l_fixture_teacher,p_specialty=>1);
     select min(teacher_id) into l_other from teachers t
     where t.teacher_id<>l_fixture_teacher and not exists
         (select 1 from discipline_teachers dt where dt.teacher_id=t.teacher_id and dt.curriculum_id=(select curriculum_id from curriculum where specialty_id=l_specialty and discipline_id=l_courses(3)));
     if l_other is null then raise_application_error(-20802,'No free co-teacher for this demonstration.'); end if;
-    university_api.assign_teacher(l_courses(3),l_fixture_teacher);
+    university_api.assign_teacher(l_courses(3),l_fixture_teacher,p_specialty=>1);
     select count(*) into l_n from discipline_teachers where curriculum_id=(select curriculum_id from curriculum where specialty_id=l_specialty and discipline_id=l_courses(3)) and teacher_id=l_fixture_teacher;
     ok(l_n=1,'DISCIPLINE_TEACHERS C');
     select teacher_id into l_n from discipline_teachers where curriculum_id=(select curriculum_id from curriculum where specialty_id=l_specialty and discipline_id=l_courses(3)) and teacher_id=l_fixture_teacher;
     ok(l_n=l_fixture_teacher,'DISCIPLINE_TEACHERS R');
-    university_api.replace_teacher(l_courses(3),l_fixture_teacher,l_other);
+    university_api.replace_teacher(l_courses(3),l_fixture_teacher,l_other,p_specialty=>1);
     select count(*) into l_n from discipline_teachers where curriculum_id=(select curriculum_id from curriculum where specialty_id=l_specialty and discipline_id=l_courses(3)) and teacher_id=l_other;
     ok(l_n=1,'DISCIPLINE_TEACHERS U');
-    university_api.unassign_teacher(l_courses(3),l_other);
+    university_api.unassign_teacher(l_courses(3),l_other,p_specialty=>1);
     select count(*) into l_n from discipline_teachers where curriculum_id=(select curriculum_id from curriculum where specialty_id=l_specialty and discipline_id=l_courses(3)) and teacher_id=l_other;
     ok(l_n=0,'DISCIPLINE_TEACHERS D');
     university_api.delete_teacher(l_fixture_teacher);
@@ -2847,7 +3118,7 @@ begin
     select min(teacher_id) into l_original_teacher from teachers;
     for i in 1..3 loop
         l_inputs(i).discipline_name:='CRUD delete fixture '||i;
-        l_inputs(i).semester_no:=l_sem;
+        l_inputs(i).semester_no:=l_sem;l_inputs(i).specialty_id:=l_specialty;
     end loop;
     university_api.create_teacher('CRUD',null,'Delete fixture',l_title,'+359000009990',
         'crud.delete@university.example',l_inputs,l_teacher,l_ids);
@@ -2892,8 +3163,8 @@ begin
     select (select count(*) from students where faculty_number=l_student)+
         (select count(*) from grades where faculty_number=l_student) into l_n from dual;
     ok(l_n=0,'Student DELETE removes only its dependent grade rows');
-    university_api.assign_teacher(l_ids(2),l_original_teacher);
-    university_api.assign_teacher(l_ids(3),l_original_teacher);
+    university_api.assign_teacher(l_ids(2),l_original_teacher,p_specialty=>1);
+    university_api.assign_teacher(l_ids(3),l_original_teacher,p_specialty=>1);
     university_api.delete_teacher(l_teacher);
     select (select count(*) from teachers where teacher_id=l_teacher)+
         (select count(*) from discipline_teachers where teacher_id=l_teacher) into l_n from dual;
@@ -2952,9 +3223,9 @@ begin
  before_xml:=dbms_xmlgen.getxml('select * from grades order by faculty_number,curriculum_id');
  code:=0;
  begin university_api.set_grade('00010001',1,4,date '2026-10-20',3);exception when others then code:=sqlcode;end;
- ok(code=-2291,'Even the owner cannot store an unassigned teacher in a grade');
+ ok(code=-20176,'Even the owner API cannot reattribute an existing grade');
  code:=0;
- begin university_api.unassign_teacher(1,1);exception when others then code:=sqlcode;end;
+ begin university_api.unassign_teacher(1,1,p_specialty=>1);exception when others then code:=sqlcode;end;
  ok(code=-2292,'Assignment referenced by grades cannot be removed');
  after_xml:=dbms_xmlgen.getxml('select * from grades order by faculty_number,curriculum_id');
  ok(dbms_lob.compare(before_xml,after_xml)=0,'Rejected operations preserve all grade values, dates and authors');
@@ -3028,7 +3299,7 @@ set define off
 set serveroutput on size unlimited
 whenever sqlerror exit sql.sqlcode rollback
 declare
- n number;checks number:=0;c number;d number;v number;before_g clob;before_dt clob;after_xml clob;
+ n number;checks number:=0;c number;c2 number;d number;v number;before_g clob;before_dt clob;after_xml clob;
  procedure ok(b boolean,msg varchar2) is begin
   if b is null or not b then raise_application_error(-20190,msg);end if;
   checks:=checks+1;dbms_output.put_line('PASS: '||msg);
@@ -3048,24 +3319,26 @@ begin
  select count(*) into n from grades where academic_year=2025;ok(n=60,'Sixty original grades belong to 2025/2026');
  select count(*) into n from grades where academic_year=2026;ok(n=4,'Four SIT/KST example grades belong to 2026/2027');
  select count(*) into n from discipline_teachers where academic_year=2025;ok(n=48,'Original specialty appointments retained in 2025/2026');
- select count(*) into n from discipline_teachers where academic_year=2026;ok(n=5,'Five SIT/KST appointments retained in 2026/2027');
+ select count(*) into n from discipline_teachers where academic_year=2026;ok(n=6,'Six SIT/KST appointments retained in 2026/2027');
  select discipline_id into d from disciplines where discipline_name=unistr('\041c\0430\0442\0435\043c\0430\0442\0438\043a\0430');
  c:=university_api.curriculum_for('00010001',d);
  select discipline_count into v from v_teacher_ranking where teacher_id=1;
- university_api.assign_curriculum_teacher(c,1,2027);
+ select curriculum_id into c2 from curriculum where specialty_id=1 and discipline_id=2;
+ university_api.assign_teacher_year(1,2027,sys.odcinumberlist(c,c2));
  select count(*) into n from discipline_teachers where curriculum_id=c and teacher_id=1 and academic_year in(2025,2027);ok(n=2,'Same teacher and course may have different academic years');
  select discipline_count into n from v_teacher_ranking where teacher_id=1;ok(n=v,'Teaching the same course in another year does not inflate distinct-course ranking');
  rejects('begin university_api.assign_curriculum_teacher('||c||',1,2025);end;',-1,'Duplicate teacher-course-year rejected');
  rejects('begin university_api.assign_curriculum_teacher('||c||',1,2026.5);end;',-2290,'Fractional academic year rejected without rounding');
  rejects('begin university_api.assign_curriculum_teacher('||c||',1,1899);end;',-2290,'Out-of-range academic year rejected');
  rejects('begin university_api.assign_curriculum_teacher('||c||',6);end;',-20171,'Ambiguous year must be specified explicitly');
- university_api.replace_curriculum_teacher(c,1,2,2027);
- select count(*) into n from discipline_teachers where curriculum_id=c and teacher_id=2 and academic_year=2027;ok(n=1,'Future-year teacher replacement succeeds');
+ university_api.unassign_teacher_year(1,2027);
+ university_api.assign_teacher_year(2,2027,sys.odcinumberlist(c,c2));
+ select count(*) into n from discipline_teachers where curriculum_id=c and teacher_id=2 and academic_year=2027;ok(n=1,'Future-year bundle can be reassigned without modifying historical appointments');
  select count(*) into n from discipline_teachers where curriculum_id=c and teacher_id=1 and academic_year=2025;ok(n=1,'Replacement preserves historical teacher appointment');
  select count(*) into n from grades where faculty_number='00010001' and curriculum_id=c and academic_year=2025 and teacher_id=1;ok(n=1,'Historical grade retains its year and teacher');
  select teacher_count into n from v_academic_report where faculty_number='00010001' and curriculum_id=c;ok(n=2,'Historical report excludes teachers from other academic years');
  select count(*) into n from v_academic_report;ok(n=64,'Multiple appointment years never duplicate academic rows');
- university_api.unassign_curriculum_teacher(c,2,2027);
+ university_api.unassign_teacher_year(2,2027);
  select count(*) into n from discipline_teachers where curriculum_id=c and academic_year=2027;ok(n=0,'Delete removes only the selected year appointment');
  university_api.assign_curriculum_teacher(c,2,2026);
  rejects('begin university_api.set_grade(''00010001'','||d||',4,date ''2026-11-03'',2,2026);end;',-20172,'Existing grade cannot silently move into another academic year');
@@ -3150,9 +3423,9 @@ begin
  select sy.year_label into year_label from study_years sy where study_year_no=1;
  insert into academic_titles(title_name) values('BOARD Title 100%_\') returning academic_titles.title_id into title_id;
  university_api.create_teacher_for_disciplines('BOARD',null,'Duplicate',title_id,'+359000008801',
-  'board.teacher.a@university.example',sys.odcinumberlist(course_a,course_b),teacher_a,2025);
+  'board.teacher.a@university.example',sys.odcinumberlist(course_a,course_b),teacher_a,2025,p_specialty=>1);
  university_api.create_teacher_for_disciplines('BOARD',null,'Duplicate',title_id,'+359000008802',
-  'board.teacher.b@university.example',sys.odcinumberlist(course_a,course_b),teacher_b,2025);
+  'board.teacher.b@university.example',sys.odcinumberlist(course_a,course_b),teacher_b,2025,p_specialty=>1);
  select count(*) into n from v_teacher_ranking where teacher_id in(teacher_a,teacher_b) and discipline_count=2;
  ok(n=2,'Teachers with the same name retain two independent aggregate rows');
 
@@ -3189,7 +3462,7 @@ begin
  find_discipline(course_name);drain;ok(instr(output_text,'BOARD specialty 100%_\')>0 and instr(output_text,'teacher1@university.example')>0 and instr(output_text,'2025/2026')>0,'Discipline cursor prints specialty semester teacher contacts and academic year');
  academic_report('BOARD-ONE');drain;ok(instr(output_text,'board.student.a@university.example')>0 and instr(output_text,'teacher1@university.example')>0 and instr(output_text,'2025/2026')>0,'Explicit cursor includes student and grader characteristics');
  university_api.print_academic_report('BOARD-ONE');drain;ok(instr(output_text,'board.student.a@university.example')>0 and instr(output_text,'teacher1@university.example')>0 and instr(output_text,'2025/2026')>0,'FOR cursor includes student and grader characteristics');
- university_api.assign_curriculum_teacher(curr_a,teacher_a,2026);
+ university_api.assign_teacher_year(teacher_a,2026,sys.odcinumberlist(curr_a,curr_b));
  select discipline_count into n from v_teacher_ranking where teacher_id=teacher_a;ok(n=2,'Another year of the same catalogue course does not inflate teacher count');
  select count(*) into n from v_academic_report where faculty_number in('BOARD-ONE','BOARD-TWO');ok(n=4,'Extra assignment year never duplicates academic grades');
  university_api.validate_rules;ok(not university_api.write_allowed,'Business rules pass and write guard is closed');
@@ -3376,6 +3649,354 @@ begin
  for i in 0..trunc((dbms_lob.getlength(log_text)-1)/8000) loop dbms_output.put_line(dbms_lob.substr(log_text,8000,1+i*8000));end loop;
  dbms_output.put_line('TABLE_CURSOR_VALIDATION_PASSED: '||checks||' checks');
 exception when others then rollback to table_cursor_validation;raise;
+end;
+/
+
+-- SOURCE: 38_standalone_crud_validation.sql
+-- Stored procedure CRUD: C=INSERT, R=SELECT, U=UPDATE, D=DELETE: one actual operation of each kind
+-- for all eleven tables. Protected tables are changed through UNIVERSITY_API.
+-- Run with F5 in SQL Developer after installing the current 02_programs.sql.
+-- No COMMIT or DDL. Own changes are rolled back; caller's earlier work is kept.
+-- Sequences advance normally even when table changes are rolled back.
+set define off
+set serveroutput on size unlimited
+whenever sqlerror exit sql.sqlcode rollback
+
+declare
+    l_checks pls_integer:=0;
+    l_id number; l_year number; l_sem number; l_title number; l_specialty number;
+    l_teacher number; l_other number; l_fixture_teacher number; l_discipline number; l_curriculum number; l_temp_specialty number;
+    l_courses sys.odcinumberlist;
+    l_grades university_api.t_grade_list;
+    l_student varchar2(20):='CRUD_'||substr(rawtohex(sys_guid()),1,15);
+    l_name varchar2(254); l_n number; l_term number;
+    type t_names is table of varchar2(40) index by pls_integer;
+    type t_snapshots is table of clob index by pls_integer;
+    l_tables t_names; l_order t_names; l_before t_snapshots; l_after clob;
+    procedure ok(p_test boolean,p_message varchar2) is
+    begin
+        if p_test is null or not p_test then raise_application_error(-20801,p_message); end if;
+        l_checks:=l_checks+1;
+        dbms_output.put_line('PASS: '||p_message);
+    end;
+    procedure snapshot_before is
+    begin
+        l_tables(1):='SPECIALTIES'; l_order(1):='specialty_id';
+        l_tables(2):='ACADEMIC_TITLES'; l_order(2):='title_id';
+        l_tables(3):='STUDY_YEARS'; l_order(3):='study_year_no';
+        l_tables(4):='SEMESTERS'; l_order(4):='semester_no';
+        l_tables(5):='GRADE_SCALE'; l_order(5):='grade_value';
+        l_tables(6):='STUDENTS'; l_order(6):='faculty_number';
+        l_tables(7):='TEACHERS'; l_order(7):='teacher_id';
+        l_tables(8):='DISCIPLINES'; l_order(8):='discipline_id';
+        l_tables(9):='DISCIPLINE_TEACHERS'; l_order(9):='curriculum_id,teacher_id,academic_year';
+        l_tables(10):='GRADES'; l_order(10):='faculty_number,curriculum_id';
+        l_tables(11):='CURRICULUM'; l_order(11):='curriculum_id';
+        for i in 1..11 loop
+            l_before(i):=dbms_xmlgen.getxml('select * from '||l_tables(i)||' order by '||l_order(i));
+        end loop;
+    end;
+begin
+    if user<>'UNIVERSITY_PROJECT' then raise_application_error(-20000,'Use UNIVERSITY_PROJECT.'); end if;
+    savepoint crud_demo_start;
+    lock table students,teachers,disciplines,discipline_teachers,grades,
+        specialties,academic_titles,study_years,semesters,grade_scale,curriculum in exclusive mode nowait;
+    snapshot_before;
+    select min(specialty_id) into l_specialty from specialties;
+    select min(title_id) into l_title from academic_titles;
+    select min(study_year_no) into l_year from study_years;
+    select min(semester_no) into l_sem from semesters;
+    select min(teacher_id) into l_teacher from teachers;
+    select discipline_id bulk collect into l_courses from
+        (select discipline_id from disciplines order by discipline_id) where rownum<=3;
+    if l_courses.count<3 or l_teacher is null then
+        raise_application_error(-20802,'Load the supplied sample data first.');
+    end if;
+
+    -- SPECIALTIES: INSERT / SELECT / UPDATE / DELETE.
+    specialty_ins('CRUD specialty',l_id);
+    ok(sql%rowcount=1,'SPECIALTIES C');
+    select specialty_name into l_name from specialties where specialty_id=l_id;
+    ok(l_name='CRUD specialty','SPECIALTIES R');
+    specialty_upd(l_id,'CRUD specialty updated');
+    select specialty_name into l_name from specialties where specialty_id=l_id;
+    ok(l_name='CRUD specialty updated','SPECIALTIES U');
+    specialty_del(l_id);
+    ok(sql%rowcount=1,'SPECIALTIES D');
+
+    -- ACADEMIC_TITLES.
+    academic_title_ins('CRUD title',l_id);
+    ok(sql%rowcount=1,'ACADEMIC_TITLES C');
+    select title_name into l_name from academic_titles where title_id=l_id;
+    ok(l_name='CRUD title','ACADEMIC_TITLES R');
+    academic_title_upd(l_id,'CRUD title updated');
+    select title_name into l_name from academic_titles where title_id=l_id;
+    ok(l_name='CRUD title updated','ACADEMIC_TITLES U');
+    academic_title_del(l_id);
+    ok(sql%rowcount=1,'ACADEMIC_TITLES D');
+
+    -- STUDY_YEARS: use a free positive natural key.
+    select max(study_year_no)+1 into l_id from study_years;
+    study_year_ins(l_id,'CRUD year');
+    ok(sql%rowcount=1,'STUDY_YEARS C');
+    select year_label into l_name from study_years where study_year_no=l_id;
+    ok(l_name='CRUD year','STUDY_YEARS R');
+    study_year_upd(l_id,'CRUD year updated');
+    select year_label into l_name from study_years where study_year_no=l_id;
+    ok(l_name='CRUD year updated','STUDY_YEARS U');
+    study_year_del(l_id);
+    ok(sql%rowcount=1,'STUDY_YEARS D');
+
+    -- SEMESTERS: an unused fixture year keeps the year/term formula valid.
+    insert into study_years values(l_id,'CRUD semester fixture');
+    l_n:=2*(l_id-1)+1;
+    semester_ins(l_n,l_id,1);
+    ok(sql%rowcount=1,'SEMESTERS C');
+    select term_no into l_term from semesters where semester_no=l_n;
+    ok(l_term=1,'SEMESTERS R');
+    semester_upd(l_n,l_id,2,l_n+1);
+    select term_no into l_term from semesters where semester_no=l_n+1;
+    ok(l_term=2,'SEMESTERS U');
+    semester_del(l_n+1);
+    ok(sql%rowcount=1,'SEMESTERS D');
+    study_year_del(l_id);
+
+    -- GRADE_SCALE already contains all five legal values (2..6).
+    -- In a savepoint, move references 6 -> 5, free 6, and demonstrate CRUD.
+    -- Restore BOTH the original scale row and grades immediately afterwards.
+    savepoint crud_scale_fixture;
+    for g in (select g.faculty_number,c.discipline_id,g.grade_date from grades g join curriculum c on c.curriculum_id=g.curriculum_id where g.grade_value=6) loop
+        university_api.set_grade(g.faculty_number,g.discipline_id,5,g.grade_date);
+    end loop;
+    grade_scale_del(6);
+    grade_scale_ins(6,'CRUD excellent',1);
+    ok(sql%rowcount=1,'GRADE_SCALE C');
+    select grade_label into l_name from grade_scale where grade_value=6;
+    ok(l_name='CRUD excellent','GRADE_SCALE R');
+    grade_scale_upd(6,'CRUD excellent updated',1);
+    select grade_label into l_name from grade_scale where grade_value=6;
+    ok(l_name='CRUD excellent updated','GRADE_SCALE U');
+    grade_scale_del(6);
+    ok(sql%rowcount=1,'GRADE_SCALE D');
+    rollback to crud_scale_fixture;
+
+    -- TEACHERS: create a teacher with two existing courses, then remove him.
+    teacher_curricula_ins('CRUD',null,'Teacher',l_title,'+359000009999','crud.teacher@university.example',
+        sys.odcinumberlist(university_api.curriculum_for('00010001',l_courses(1)),university_api.curriculum_for('00010001',l_courses(2))),2025,l_id);
+    select count(*) into l_n from teachers where teacher_id=l_id;
+    ok(l_n=1,'TEACHERS C');
+    select first_name into l_name from teachers where teacher_id=l_id;
+    ok(l_name='CRUD','TEACHERS R');
+    teacher_upd(l_id,'CRUD updated',null,'Teacher',l_title,
+        '+359000009998','crud.teacher.updated@university.example');
+    select first_name into l_name from teachers where teacher_id=l_id;
+    ok(l_name='CRUD updated','TEACHERS U');
+    teacher_del(l_id);
+    select count(*) into l_n from teachers where teacher_id=l_id;
+    ok(l_n=0,'TEACHERS D');
+
+    -- DISCIPLINES: no enrolled students; teacher keeps his original courses.
+    discipline_ins('CRUD discipline',l_sem,l_teacher,l_discipline,p_specialty=>1);
+    select count(*) into l_n from disciplines where discipline_id=l_discipline;
+    ok(l_n=1,'DISCIPLINES C');
+    select discipline_name into l_name from disciplines where discipline_id=l_discipline;
+    ok(l_name='CRUD discipline','DISCIPLINES R');
+    discipline_upd(l_discipline,'CRUD discipline updated');
+    select discipline_name into l_name from disciplines where discipline_id=l_discipline;
+    ok(l_name='CRUD discipline updated','DISCIPLINES U');
+    discipline_del(l_discipline);
+    select count(*) into l_n from disciplines where discipline_id=l_discipline;
+    ok(l_n=0,'DISCIPLINES D');
+
+    -- STUDENTS: create together with two mandatory grades.
+    l_grades(1).teacher_id:=1;l_grades(2).teacher_id:=1;
+    l_grades(1).discipline_id:=l_courses(1); l_grades(1).grade_value:=5;
+    l_grades(1).grade_date:=date '2026-10-13';
+    l_grades(2).discipline_id:=l_courses(2); l_grades(2).grade_value:=6;
+    l_grades(2).grade_date:=date '2026-10-13';
+    student_ins(l_student,'CRUD',null,'Student',l_specialty,l_year,
+        'crud.student@university.example',l_courses(1),5,date '2026-10-13',l_courses(2),6,date '2026-10-13',2025,1,1);
+    select count(*) into l_n from students where faculty_number=l_student;
+    ok(l_n=1,'STUDENTS C');
+    select first_name into l_name from students where faculty_number=l_student;
+    ok(l_name='CRUD','STUDENTS R');
+    student_upd(l_student,'CRUD updated',null,'Student',l_specialty,l_year,
+        'crud.student.updated@university.example');
+    select first_name into l_name from students where faculty_number=l_student;
+    ok(l_name='CRUD updated','STUDENTS U');
+
+    -- GRADES: third grade can be deleted while the student retains two.
+    grade_ins(l_student,l_courses(3),4,date '2026-10-13');
+    select count(*) into l_n from grades where faculty_number=l_student and curriculum_id=university_api.curriculum_for(l_student,l_courses(3));
+    ok(l_n=1,'GRADES C');
+    select grade_value into l_n from grades where faculty_number=l_student and curriculum_id=university_api.curriculum_for(l_student,l_courses(3));
+    ok(l_n=4,'GRADES R');
+    grade_upd(l_student,l_courses(3),5,date '2026-10-14');
+    select grade_value into l_n from grades where faculty_number=l_student and curriculum_id=university_api.curriculum_for(l_student,l_courses(3));
+    ok(l_n=5,'GRADES U');
+    grade_del(l_student,l_courses(3));
+    select count(*) into l_n from grades where faculty_number=l_student and curriculum_id=university_api.curriculum_for(l_student,l_courses(3));
+    ok(l_n=0,'GRADES D');
+    student_del(l_student);
+    select count(*) into l_n from students where faculty_number=l_student;
+    ok(l_n=0,'STUDENTS D');
+
+    -- DISCIPLINE_TEACHERS: create an extra assignment, update its teacher,
+    -- then delete it. Every course always keeps its original teacher(s).
+    teacher_curricula_ins('CRUD',null,'Assignment fixture',l_title,'+359000009997','crud.assignment@university.example',
+        sys.odcinumberlist(university_api.curriculum_for('00010001',l_courses(1)),university_api.curriculum_for('00010001',l_courses(2))),2025,l_fixture_teacher);
+    select min(teacher_id) into l_other from teachers t
+    where t.teacher_id<>l_fixture_teacher and not exists
+        (select 1 from discipline_teachers dt where dt.teacher_id=t.teacher_id and dt.curriculum_id=(select curriculum_id from curriculum where specialty_id=l_specialty and discipline_id=l_courses(3)));
+    if l_other is null then raise_application_error(-20802,'No free co-teacher for this demonstration.'); end if;
+    discipline_teacher_ins(university_api.curriculum_for('00010001',l_courses(3)),l_fixture_teacher,2025);
+    select count(*) into l_n from discipline_teachers where curriculum_id=(select curriculum_id from curriculum where specialty_id=l_specialty and discipline_id=l_courses(3)) and teacher_id=l_fixture_teacher;
+    ok(l_n=1,'DISCIPLINE_TEACHERS C');
+    select teacher_id into l_n from discipline_teachers where curriculum_id=(select curriculum_id from curriculum where specialty_id=l_specialty and discipline_id=l_courses(3)) and teacher_id=l_fixture_teacher;
+    ok(l_n=l_fixture_teacher,'DISCIPLINE_TEACHERS R');
+    discipline_teacher_upd(university_api.curriculum_for('00010001',l_courses(3)),l_fixture_teacher,l_other,2025);
+    select count(*) into l_n from discipline_teachers where curriculum_id=(select curriculum_id from curriculum where specialty_id=l_specialty and discipline_id=l_courses(3)) and teacher_id=l_other;
+    ok(l_n=1,'DISCIPLINE_TEACHERS U');
+    discipline_teacher_del(university_api.curriculum_for('00010001',l_courses(3)),l_other,2025);
+    select count(*) into l_n from discipline_teachers where curriculum_id=(select curriculum_id from curriculum where specialty_id=l_specialty and discipline_id=l_courses(3)) and teacher_id=l_other;
+    ok(l_n=0,'DISCIPLINE_TEACHERS D');
+    teacher_del(l_fixture_teacher);
+
+
+    -- CURRICULUM: a course may have different semesters in different specialties.
+    insert into specialties(specialty_name) values('CRUD curriculum fixture') returning specialty_id into l_temp_specialty;
+    curriculum_ins(l_temp_specialty,l_courses(1),1,l_teacher,l_curriculum);
+    select count(*) into l_n from curriculum where curriculum_id=l_curriculum;
+    ok(l_n=1,'CURRICULUM C');
+    select semester_no into l_n from curriculum where curriculum_id=l_curriculum;
+    ok(l_n=1,'CURRICULUM R');
+    curriculum_upd(l_curriculum,2);
+    select semester_no into l_n from curriculum where curriculum_id=l_curriculum;
+    ok(l_n=2,'CURRICULUM U');
+    curriculum_del(l_curriculum);
+    select count(*) into l_n from curriculum where curriculum_id=l_curriculum;
+    ok(l_n=0,'CURRICULUM D');
+    delete from specialties where specialty_id=l_temp_specialty;
+
+    university_api.validate_rules;
+    ok(l_checks=44,'44 CRUD operations actually succeeded');
+    rollback to crud_demo_start;
+    for i in 1..11 loop
+        l_after:=dbms_xmlgen.getxml('select * from '||l_tables(i)||' order by '||l_order(i));
+        ok(dbms_lob.compare(l_before(i),l_after)=0,l_tables(i)||' all rows and fields restored');
+        dbms_lob.freetemporary(l_before(i)); dbms_lob.freetemporary(l_after);
+    end loop;
+    dbms_output.put_line('STANDALONE_CRUD_VALIDATION_PASSED: 44 operations; 11 tables; 56 checks; own changes rolled back');
+exception when others then
+    rollback to crud_demo_start;
+    raise;
+end;
+/
+
+-- SOURCE: 40_completion_validation.sql
+-- Public regression tests for the completed stored API and reporting contract.
+-- No DDL or COMMIT. Preserve all earlier work in this session.
+set define off
+set serveroutput on size unlimited
+whenever sqlerror exit sql.sqlcode rollback
+declare
+ checks number:=0;n number;c1 number;c2 number;c_same number;t number;key_value number;
+ before_g clob;before_dt clob;rc sys_refcursor;cur integer;cols dbms_sql.desc_tab2;cnt integer;seen number;
+ str_value varchar2(4000);num_value number;date_value date;lob_value clob;author number;
+ procedure ok(b boolean,msg varchar2) is
+ begin
+  if b is null or not b then raise_application_error(-20390,msg);end if;
+  checks:=checks+1;dbms_output.put_line('PASS: '||msg);
+ end;
+ procedure rejects(stmt varchar2,wanted number,msg varchar2) is actual number:=0;
+ begin
+  begin execute immediate stmt;exception when others then actual:=sqlcode;end;
+  ok(actual=wanted,msg||' (expected '||wanted||', actual '||actual||')');
+ end;
+begin
+ savepoint completion_validation;
+ before_g:=dbms_xmlgen.getxml('select * from grades order by faculty_number,curriculum_id');
+ before_dt:=dbms_xmlgen.getxml('select * from discipline_teachers order by curriculum_id,teacher_id,academic_year');
+ select count(*) into n from user_objects where object_type='PROCEDURE' and status='VALID';ok(n=49,'49 standalone procedure objects are valid');
+ select count(*) into n from user_procedures where object_name in('SPECIALTY_INS','SPECIALTY_UPD','SPECIALTY_DEL','ACADEMIC_TITLE_INS','ACADEMIC_TITLE_UPD','ACADEMIC_TITLE_DEL','STUDY_YEAR_INS','STUDY_YEAR_UPD','STUDY_YEAR_DEL','SEMESTER_INS','SEMESTER_UPD','SEMESTER_DEL','GRADE_SCALE_INS','GRADE_SCALE_UPD','GRADE_SCALE_DEL');ok(n=15,'All 15 reference C/U/D procedure objects exist');
+ select count(*) into n from user_triggers where status='ENABLED';ok(n=12,'All 12 existing triggers remain enabled');
+ select count(*) into n from user_sequences;ok(n=5,'Five surrogate-key sequences; no fake sequence for natural/composite keys');
+ select count(*) into n from user_objects where status<>'VALID';ok(n=0,'No invalid schema objects');
+ select count(*) into n from user_constraints where status<>'ENABLED' or validated<>'VALIDATED';ok(n=0,'All constraints remain enabled and validated');
+ rejects('begin specialty_upd(-1,''missing'');end;',-20080,'Specialty UPDATE rejects a missing row');
+ rejects('begin specialty_del(-1);end;',-20080,'Specialty DELETE rejects a missing row');
+ rejects('begin academic_title_upd(-1,''missing'');end;',-20080,'Title UPDATE rejects a missing row');
+ rejects('begin academic_title_del(-1);end;',-20080,'Title DELETE rejects a missing row');
+ rejects('begin study_year_upd(-1,''missing'');end;',-20080,'Study-year UPDATE rejects a missing row');
+ rejects('begin study_year_del(-1);end;',-20080,'Study-year DELETE rejects a missing row');
+ rejects('begin semester_upd(-1,1,1);end;',-20080,'Semester UPDATE rejects a missing row');
+ rejects('begin semester_del(-1);end;',-20080,'Semester DELETE rejects a missing row');
+ rejects('begin grade_scale_upd(-1,''missing'',1);end;',-20080,'Grade-scale UPDATE rejects a missing row');
+ rejects('begin grade_scale_del(-1);end;',-20080,'Grade-scale DELETE rejects a missing row');
+ rejects('begin specialty_del(1);end;',-2292,'Referenced specialty cannot be deleted');
+ rejects('begin academic_title_del(1);end;',-2292,'Referenced title cannot be deleted');
+ rejects('begin study_year_del(1);end;',-2292,'Referenced study year cannot be deleted');
+ rejects('begin semester_del(1);end;',-2292,'Referenced semester cannot be deleted');
+ rejects('begin grade_scale_del(6);end;',-2292,'Referenced grade value cannot be deleted');
+ rejects('begin grade_scale_ins(2.5,''bad'',0);end;',-2290,'Reference procedure rejects a fractional grade value');
+ rejects('begin grade_scale_upd(2,''bad'',1);end;',-2290,'Passing flag must agree with the grade value');
+ rejects('begin semester_ins(999,1,1);end;',-2290,'Semester procedure enforces year/term formula');
+ rejects('begin study_year_ins(1.5,''bad'');end;',-2290,'Study year must be an integer');
+ rejects('declare x number;begin specialty_ins(''   '',x);end;',-2290,'Blank specialty is rejected');
+ specialty_ins('COMPLETION auto key',key_value);ok(key_value>0,'Specialty BEFORE INSERT assigns a key through its standalone procedure');
+ rejects('declare x number;begin specialty_ins(''COMPLETION auto key'',x);end;',-1,'Duplicate specialty name is rejected');
+ specialty_del(key_value);
+ academic_title_ins('COMPLETION auto title',key_value);ok(key_value>0,'Title BEFORE INSERT assigns a key through its standalone procedure');
+ academic_title_del(key_value);
+ c1:=university_api.curriculum_for('00010001',1);c2:=university_api.curriculum_for('00010001',2);
+ select curriculum_id into c_same from curriculum where specialty_id=2 and discipline_id=1;
+ rejects('begin university_api.assign_teacher(1,6,2025);end;',-20173,'Catalogue-only helper rejects ambiguous specialty');
+ rejects('declare x number;begin discipline_ins(''ambiguous'',1,1,x,2025);end;',-20173,'Creating a curriculum requires an explicit specialty');
+ rejects('begin grade_ins(''00010007'',1,4,date ''2026-06-15'',2025);end;',-20174,'New grade requires an explicit author when co-teachers exist');
+ rejects('begin grade_ins(''00010007'',1,4,date ''2026-06-15'',2025,3);end;',-2291,'Composite FK still rejects an unassigned author for a new grade');
+ rejects('begin grade_upd(''00010001'',1,4,date ''2026-06-15'',2025,2);end;',-20176,'Owner API also refuses to transfer an existing grade to a co-teacher');
+ rejects('begin university_api.assign_curriculum_teacher('||c1||',6,2031);end;',-20175,'Single first course in a new year is rejected');
+ rejects('begin university_api.assign_teacher_year(6,2031,sys.odcinumberlist('||c1||','||c_same||'));end;',-20175,'Same catalogue discipline in two specialties counts only once per year');
+ university_api.assign_teacher_year(6,2031,sys.odcinumberlist(c1,c2));
+ select count(distinct c.discipline_id) into n from discipline_teachers dt join curriculum c on c.curriculum_id=dt.curriculum_id where dt.teacher_id=6 and dt.academic_year=2031;
+ ok(n=2,'Atomic year assignment accepts two different catalogue disciplines');
+ rejects('begin university_api.unassign_curriculum_teacher('||c1||',6,2031);end;',-20175,'Cannot leave one discipline in an active teacher-year');
+ university_api.unassign_teacher_year(6,2031);
+ select count(*) into n from discipline_teachers where teacher_id=6 and academic_year=2031;ok(n=0,'Unused teacher-year can be removed as one bundle');
+ select count(*) into n from discipline_teachers where teacher_id=6 and academic_year=2025;ok(n>0,'Year bundle never removes historical appointments');
+ select count(*) into n from(select dt.teacher_id,dt.academic_year from discipline_teachers dt join curriculum c on c.curriculum_id=dt.curriculum_id group by dt.teacher_id,dt.academic_year having count(distinct c.discipline_id)<2);ok(n=0,'Every stored active teacher-year satisfies the new minimum');
+ select count(*) into n from discipline_teachers;ok(n=54,'Exactly one approved fictional appointment added to the previous 53');
+ select count(*) into n from grades;ok(n=64,'All 64 grades retained');
+ select teacher_id into author from grades where faculty_number='00010001' and curriculum_id=c1;
+ grade_upd('00010001',1,5,date '2026-06-15');
+ select teacher_id into t from grades where faculty_number='00010001' and curriculum_id=c1;ok(t=author,'Administrator omission preserves the existing grading author');
+ university_api.get_academic_report('00010001',rc);
+ cur:=dbms_sql.to_cursor_number(rc);dbms_sql.describe_columns2(cur,cnt,cols);
+ ok(cnt=24,'Academic REF CURSOR has 24 explicit presentation columns');
+ n:=0;
+ for i in 1..cnt loop
+  if regexp_like(cols(i).col_name,'(^|_)ID$','i') then raise_application_error(-20390,'Surrogate ID leaked into REF CURSOR');end if;
+  if cols(i).col_name='FACULTY_NUMBER' then n:=n+1;end if;
+  case cols(i).col_type
+   when 1 then dbms_sql.define_column(cur,i,str_value,4000);
+   when 2 then dbms_sql.define_column(cur,i,num_value);
+   when 12 then dbms_sql.define_column(cur,i,date_value);
+   when 112 then dbms_sql.define_column(cur,i,lob_value);
+   else raise_application_error(-20390,'Unexpected cursor type');
+  end case;
+ end loop;
+ ok(n=1,'Surrogate IDs hidden; faculty number retained as an allowed natural identifier');
+ seen:=0;while dbms_sql.fetch_rows(cur)>0 loop seen:=seen+1;end loop;
+ dbms_sql.close_cursor(cur);cur:=null;
+ ok(seen=4,'REF CURSOR still returns exactly the four student grades');
+ rollback to completion_validation;
+ ok(dbms_lob.compare(before_g,dbms_xmlgen.getxml('select * from grades order by faculty_number,curriculum_id'))=0,'All grade rows, dates and authors restored');
+ ok(dbms_lob.compare(before_dt,dbms_xmlgen.getxml('select * from discipline_teachers order by curriculum_id,teacher_id,academic_year'))=0,'All appointment rows restored');
+ ok(not university_api.write_allowed,'Write guard closed after successes and failures');
+ dbms_output.put_line('COMPLETION_VALIDATION_PASSED: '||checks||' checks');
+exception when others then
+ if cur is not null and dbms_sql.is_open(cur) then dbms_sql.close_cursor(cur);end if;
+ rollback to completion_validation;raise;
 end;
 /
 
