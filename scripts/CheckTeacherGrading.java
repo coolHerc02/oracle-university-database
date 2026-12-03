@@ -28,15 +28,35 @@ public class CheckTeacherGrading {
             s.setInt(1,teacher);try(ResultSet r=s.executeQuery()){while(r.next())ids.add(r.getInt(1));}
         }return ids;
     }
+    static Map<String,int[]> expectedRows=new HashMap<>();
+    static void loadExpectedRows(Connection owner)throws SQLException {
+        try(Statement s=owner.createStatement();ResultSet r=s.executeQuery(
+            "select g.faculty_number,d.discipline_name,sp.specialty_name,g.grade_value,g.teacher_id,d.discipline_id,c.curriculum_id from grades g join curriculum c on c.curriculum_id=g.curriculum_id join disciplines d on d.discipline_id=c.discipline_id join specialties sp on sp.specialty_id=c.specialty_id")) {
+            while(r.next())expectedRows.put(r.getString(1)+"|"+r.getString(2)+"|"+r.getString(3),new int[]{r.getInt(4),r.getInt(5),r.getInt(6),r.getInt(7)});
+        }
+    }
     static Map<String,int[]> gradebook(Connection c)throws SQLException {
         Map<String,int[]> rows=new HashMap<>();
         try(CallableStatement s=c.prepareCall("begin UNIVERSITY_PROJECT.TEACHER_GRADING.read_grades(?); end;")) {
             s.registerOutParameter(1,-10);s.execute();
             try(ResultSet r=(ResultSet)s.getObject(1)) {
+                ResultSetMetaData meta=r.getMetaData();
+                if(meta.getColumnCount()!=24)throw new SQLException("Expected 24 explicit presentation columns");
+                for(int i=1;i<=meta.getColumnCount();i++)
+                    if(meta.getColumnLabel(i).toUpperCase(Locale.ROOT).matches(".*_ID|ID"))throw new SQLException("Surrogate ID in teacher output");
                 while(r.next()){
-                    String key=r.getString("FACULTY_NUMBER")+"/"+r.getInt("DISCIPLINE_ID");
-                    if(rows.put(key,new int[]{r.getInt("GRADE_VALUE"),r.getInt("GRADING_TEACHER_ID"),r.getInt("DISCIPLINE_ID"),r.getInt("CURRICULUM_ID")})!=null)
-                        throw new SQLException("Duplicate academic row");
+                    String readable=r.getString("FACULTY_NUMBER")+"|"+r.getString("DISCIPLINE_NAME")+"|"+r.getString("SPECIALTY_NAME");
+                    int[] fixture=expectedRows.get(readable);
+                    // For a new grade the owner metadata maps the readable course context.
+                    if(fixture==null) {
+                        for(Map.Entry<String,int[]> entry:expectedRows.entrySet())
+                            if(entry.getKey().substring(entry.getKey().indexOf('|')).equals(readable.substring(readable.indexOf('|')))){fixture=entry.getValue();break;}
+                    }
+                    if(fixture==null)throw new SQLException("Unknown readable course context");
+                    String email=r.getString("GRADING_TEACHER_EMAIL");
+                    int author=Integer.parseInt(email.substring("teacher".length(),email.indexOf('@')));
+                    String key=r.getString("FACULTY_NUMBER")+"/"+fixture[2];
+                    if(rows.put(key,new int[]{r.getInt("GRADE_VALUE"),author,fixture[2],fixture[3]})!=null)throw new SQLException("Duplicate academic row");
                 }
             }
         }return rows;
@@ -51,7 +71,7 @@ public class CheckTeacherGrading {
         Class.forName("oracle.jdbc.OracleDriver");BufferedReader in=new BufferedReader(new InputStreamReader(System.in,"UTF-8"));
         String ownerPassword=in.readLine();String[] passwords=new String[6];for(int i=0;i<6;i++)passwords[i]=in.readLine();
         try(Connection owner=connect("UNIVERSITY_PROJECT",ownerPassword)) {
-            ownerPassword=null;String baseline=snapshot(owner);
+            ownerPassword=null;String baseline=snapshot(owner);loadExpectedRows(owner);
             check(error(owner,"begin dbms_output.put_line(TEACHER_GRADING.current_teacher_id); end;")==20100,
                 "Owner connection is not mistaken for a teacher login");
             for(int id=1;id<=6;id++) {
@@ -63,7 +83,10 @@ public class CheckTeacherGrading {
                     Map<String,int[]> before=gradebook(teacher);boolean filtered=true;
                     for(int[] row:before.values())filtered&=own.contains(row[3]);
                     check(filtered&&!before.isEmpty(),"Teacher "+id+" reads only assigned courses with no duplicate grades");
-                    String selected=before.keySet().iterator().next();int ownId=before.get(selected)[2];
+                    String selected=null;
+                    for(Map.Entry<String,int[]> entry:before.entrySet())if(entry.getValue()[1]==id){selected=entry.getKey();break;}
+                    if(selected==null)throw new SQLException("No own authored fixture");
+                    int ownId=before.get(selected)[2];
                     call(teacher,"update_grade",selected.split("/")[0],ownId,5);
                     int[] updated=gradebook(teacher).get(selected);
                     check(updated[0]==5&&updated[1]==id,"Teacher "+id+" can grade its own course and cannot choose another identity");
@@ -98,15 +121,20 @@ public class CheckTeacherGrading {
                 check(error(t1,"begin UNIVERSITY_PROJECT.TEACHER_GRADING.update_grade('MISSING',1,5,date '2026-10-20'); end;")==20141,
                     "Teacher UPDATE rejects a missing grade");
                 call(t1,"update_grade","00010001",1,5);
-                check(error(t2,"begin UNIVERSITY_PROJECT.TEACHER_GRADING.update_grade('00010007',4,4,date '2026-10-20'); end;")==54,
+                check(error(t2,"begin UNIVERSITY_PROJECT.TEACHER_GRADING.update_grade('00010007',5,4,date '2026-10-20'); end;")==54,
                     "Different authenticated teachers cannot race past writer locks");
-                t1.rollback();call(t2,"update_grade","00010007",4,4);
-                check(gradebook(t2).get("00010007/4")[1]==2,"Authorized teacher succeeds after the first transaction releases its lock");
+                t1.rollback();call(t2,"update_grade","00010007",5,4);
+                check(gradebook(t2).get("00010007/5")[1]==2,"Authorized teacher succeeds after the first transaction releases its lock");
                 t2.rollback();
                 int sa;
                 try(Statement s=owner.createStatement();ResultSet r=s.executeQuery("select discipline_id from disciplines where discipline_name=unistr('\\0421\\0410')")){r.next();sa=r.getInt(1);}
-                call(t2,"update_grade","KST-DEMO",sa,5);
-                check(gradebook(t2).get("KST-DEMO/"+sa)[1]==2,"Teacher 2 may grade SA for KST in semester 4");
+                check(error(t2,"begin UNIVERSITY_PROJECT.TEACHER_GRADING.update_grade('KST-DEMO',"+sa+",4,date '2026-12-03');end;")==20176,
+                    "Assigned KST co-teacher cannot update a colleague's grade");
+                check(error(t2,"begin UNIVERSITY_PROJECT.TEACHER_GRADING.delete_grade('KST-DEMO',"+sa+");end;")==20176,
+                    "Assigned KST co-teacher cannot delete a colleague's grade");
+                check(error(t2,"begin UNIVERSITY_PROJECT.TEACHER_GRADING.insert_grade('KST-DEMO',"+sa+",4,date '2026-12-03');end;")==20061,
+                    "Co-teacher cannot overwrite a colleague's grade through INSERT");
+                check(gradebook(t2).get("KST-DEMO/"+sa)[1]==1,"Denied co-teacher actions retain the original author");
                 t2.rollback();
                 check(error(t2,"begin UNIVERSITY_PROJECT.TEACHER_GRADING.update_grade('SIT-DEMO',"+sa+",5,date '2026-10-20'); end;")==20102,
                     "Same teacher and catalogue course cannot authorize SA for SIT in semester 6");
@@ -127,6 +155,9 @@ public class CheckTeacherGrading {
                     try(ResultSet rs=(ResultSet)s.getObject(1)){while(rs.next()){count++;scoped&=rs.getInt("ACADEMIC_YEAR")==2026;}}
                     check(scoped&&count==4,"Teacher READ filters academic year and returns only its four 2026/2027 grades");
                 }
+            }
+            try(Connection t2=connect("UP_TEACHER_2",passwords[1])) {
+                check(!gradebook(t2).isEmpty(),"Teacher REF CURSOR has no surrogate IDs and retains all 24 meaningful fields");
             }
             check(baseline.equals(snapshot(owner)),"All grade values, dates, student keys and teacher identities restored after testing");
             System.out.println("TEACHER_AUTHORIZATION_PASSED: "+passed+" checks; six real authenticated teacher accounts");

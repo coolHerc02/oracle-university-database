@@ -43,12 +43,16 @@ PASS 42: One student-course grade remains unique across teachers
 PASS 43: Teacher UPDATE rejects a missing grade
 PASS 44: Different authenticated teachers cannot race past writer locks
 PASS 45: Authorized teacher succeeds after the first transaction releases its lock
-PASS 46: Teacher 2 may grade SA for KST in semester 4
-PASS 47: Same teacher and catalogue course cannot authorize SA for SIT in semester 6
-PASS 48: Teacher 1 explicitly assigned to both specialties can read both SA contexts
-PASS 49: Teacher cannot move an existing 2025/2026 grade into 2026/2027
-PASS 50: An old-year appointment does not authorize grading a new academic year
-PASS 51: Explicit historical appointment year authorizes the actual teacher
-PASS 52: Teacher READ filters academic year and returns only its four 2026/2027 grades
-PASS 53: All grade values, dates, student keys and teacher identities restored after testing
-TEACHER_AUTHORIZATION_PASSED: 53 checks; six real authenticated teacher accounts
+PASS 46: Assigned KST co-teacher cannot update a colleague's grade
+PASS 47: Assigned KST co-teacher cannot delete a colleague's grade
+PASS 48: Co-teacher cannot overwrite a colleague's grade through INSERT
+PASS 49: Denied co-teacher actions retain the original author
+PASS 50: Same teacher and catalogue course cannot authorize SA for SIT in semester 6
+PASS 51: Teacher 1 explicitly assigned to both specialties can read both SA contexts
+PASS 52: Teacher cannot move an existing 2025/2026 grade into 2026/2027
+PASS 53: An old-year appointment does not authorize grading a new academic year
+PASS 54: Explicit historical appointment year authorizes the actual teacher
+PASS 55: Teacher READ filters academic year and returns only its four 2026/2027 grades
+PASS 56: Teacher REF CURSOR has no surrogate IDs and retains all 24 meaningful fields
+PASS 57: All grade values, dates, student keys and teacher identities restored after testing
+TEACHER_AUTHORIZATION_PASSED: 57 checks; six real authenticated teacher accounts
