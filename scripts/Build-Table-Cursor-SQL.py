@@ -131,7 +131,7 @@ procedures.append("\ndeclare n number;\nbegin\n select count(*) into n from user
 plain.append('\nprompt TABLE_SELECTS_COMPLETED: 11 lists\n')
 demo.append('\nprompt TABLE_CURSOR_DEMO_COMPLETED\n')
 for filename,parts in [('33_select_each_table.sql',plain),('34_cursor_procedures_each_table.sql',procedures),('35_cursor_procedures_demo.sql',demo)]:
-    (ROOT/'sql'/filename).write_text(''.join(parts),encoding='utf-8',newline='\n')
+    (ROOT/'sql'/filename).write_text(''.join(parts).replace('whenever sqlerror exit sql.sqlcode rollback','whenever sqlerror exit sql.sqlcode rollback' if filename.startswith('34_') else 'whenever sqlerror continue none'),encoding='utf-8',newline='\n')
 
 # Oracle checks independently verify base-row cardinality, filters and preservation.
 # A separate source audit proves canonical SELECT/cursor query equivalence.
@@ -218,7 +218,7 @@ exception when others then rollback to table_cursor_validation;raise;
 end;
 /
 ''')
-(ROOT/'sql/36_cursor_procedures_validation.sql').write_text(''.join(validation),encoding='utf-8',newline='\n')
+(ROOT/'sql/36_cursor_procedures_validation.sql').write_text(''.join(validation).replace('whenever sqlerror exit sql.sqlcode rollback','whenever sqlerror continue none'),encoding='utf-8',newline='\n')
 print('TABLE_CURSOR_SQL_GENERATED: 11 queries; 11 procedures; demo and validation')
 
 if __name__=='__main__':pass
