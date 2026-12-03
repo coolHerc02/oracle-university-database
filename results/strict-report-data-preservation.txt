@@ -1,0 +1,12 @@
+PASS: ACADEMIC_TITLES all rows and fields preserved
+PASS: CURRICULUM all rows and fields preserved
+PASS: DISCIPLINES all rows and fields preserved
+PASS: DISCIPLINE_TEACHERS all rows and fields preserved
+PASS: GRADES all rows and fields preserved
+PASS: GRADE_SCALE all rows and fields preserved
+PASS: SEMESTERS all rows and fields preserved
+PASS: SPECIALTIES all rows and fields preserved
+PASS: STUDENTS all rows and fields preserved
+PASS: STUDY_YEARS all rows and fields preserved
+PASS: TEACHERS all rows and fields preserved
+STRICT_REPORT_DATA_PRESERVATION_PASSED: 11 tables
