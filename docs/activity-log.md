@@ -20,3 +20,15 @@
 - 91 new Oracle checks and 57 query/procedure source checks passed; the current suite has 468 Oracle checks.
 
 - 26 November 2026: the owner explicitly authorized granular local commits; the exact history and file membership are recorded in docs/commit-log.md.
+- Clarified surrogate-ID policy: faculty numbers remain allowed. The displayed academic REF CURSOR now uses an explicit 24-column projection without surrogate IDs; all four sample grades and all eleven base tables are preserved. This correction is local and uncommitted.
+
+## 03.12.2026 - довършване на процедурите и бизнес правилата
+
+- 15 справочни C/U/D процедури и 9 допълващи обекта; общо 49 самостоятелни процедури.
+- Прегледани изходи без служебни ID, отказ при неоднозначен контекст и публичен REF CURSOR регресионен тест.
+- Чужди оценки не могат да се редактират или изтриват; авторът остава непроменен.
+- Минимум две различни дисциплини във всяка година с назначения; атомарни годишни операции.
+- По изрично разрешение: teacher2 / КСТ / Математика / 2026-2027; точно едно ново назначение, без промяна на оценките.
+- 24 скрипта пазят по-ранна непотвърдена работа, включително 18 умишлени грешки; 84 транзакционни проверки.
+- 662 функционални Oracle проверки; текущият build е изпробван в отделна временна схема, след това премахната.
+- Обновени ръководства и постоянен docs/todo.md. Публикуването се проследява в Git и docs/commit-log.md.

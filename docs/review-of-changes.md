@@ -1,357 +1,293 @@
-# Разрешено разделяне на локалните комити - 26.11.2026
+# Предложени комити за непубликуваните промени
 
-Потребителят изрично поиска всички промени да бъдат комитнати на максимално много смислени комити.
-Планът разделя SQL, демонстрации, тестови резултати и документация по файлове.
-Native XML моделът е една неделима група; всяка диаграма пази трите си формата заедно.
-DDL и import DDL са съгласувана двойка; сглобяването пази генераторите и актуалния build заедно.
-Групите образуват общ release; междинните комити не се представят като самостоятелно проверени версии.
-Преди комитване: 468 основни Oracle проверки, 91 нови проверки на курсорите и 57 source проверки са успешни.
-Няма разрешение за push в настоящата заявка. Реалните хешове и файлове се записват в commit-log.md.
+Предложения по AGENTS.md за довършването от 03.12.2026: отделни CRUD обекти, права на автора, годишен минимум и безопасни демонстрации.
+Това е рецензия на промените преди публикуването по т.6 от изричното текущо искане. Изпълнените комити се проследяват отделно в docs/commit-log.md и Git.
+Списъкът е получен от действителния Git diff и новите файлове на локалното Portfolio_Project.
+Пътищата по-долу са относителни към това хранилище. Групите са изведени само от текущите непубликувани промени.
+Schema/API/build/migration групите са зависими и трябва да се разглеждат като съгласуван release.
+Native XML файловете се запазват в един неделим commit, за да не се разкъсат registries, UID и връзки.
+Няма включени пароли, реален факултетен номер, академичен отчет, backup или .local данни.
 
-Базов commit: `c58a947445bf88771e04324c0cd692411024083b`. Предвидени комити: **82**.
-
-## 1. db: add academic year to appointment and grade keys
+## 1. docs: clarify yearly teaching minimum and immutable grade authors
 
 - `models/university_import.sql`
 - `sql/01_schema.sql`
 
-## 2. db: scope administrative assignments and grades by academic year
+## 2. db: enforce yearly teaching load and reject ambiguous administrative choices
 
 - `sql/02_programs.sql`
 
-## 3. db: authorize teacher grading for the exact appointment year
+## 3. security: restrict grade changes to the original authenticated author
 
 - `sql/20_teacher_grading.sql`
 
-## 4. migration: retain old appointments and grade authors across academic years
+## 4. db: add standalone reference CRUD and core write entry points
 
-- `sql/26_migrate_academic_year.sql`
+- `results/standalone-crud-installation.txt`
+- `scripts/Build-Standalone-CRUD.py`
+- `sql/37_standalone_crud.sql`
 
-## 5. test: record academic year migration evidence
+## 5. test: execute standalone CRUD for every university table
 
-- `results/academic-year-migration.txt`
+- `results/standalone-crud-validation.txt`
+- `scripts/Build-Standalone-CRUD-Tests.py`
+- `sql/38_standalone_crud_validation.sql`
 
-## 6. test: record academic year data preservation evidence
+## 6. demo: present standalone reference writes and all table lists
 
-- `results/academic-year-data-preservation.txt`
+- `results/standalone-crud-demo.txt`
+- `sql/39_standalone_crud_demo.sql`
 
-## 7. test: record academic year migration rehearsal evidence
+## 7. test: cover yearly load reference constraints and explicit REF CURSOR columns
 
-- `results/academic-year-migration-rehearsal.txt`
+- `results/completion-validation.txt`
+- `sql/40_completion_validation.sql`
 
-## 8. test: enforce year-specific appointments and historical grade integrity
+## 8. migration: install completed CRUD and authorization without changing grades
 
-- `sql/27_academic_year_validation.sql`
+- `results/completion-installation.txt`
+- `sql/41_update_completion.sql`
 
-## 9. test: record academic year validation evidence
+## 9. test: preserve pending work through demos and injected failures
+
+- `results/demo-transaction-validation.txt`
+- `scripts/Build-Demo-Transaction-Checks.py`
+- `sql/42_demo_transaction_validation.sql`
+
+## 10. data: add the approved second KST appointment for the academic year
+
+- `sql/43_align_example_load.sql`
+
+## 11. test: preserve all original rows except one approved appointment addition
+
+- `results/completion-data-preservation.txt`
+
+## 12. docs: explain standalone CRUD architecture safety and yearly assignments
+
+- `docs/plsql-completion.md`
+
+## 13. docs: keep a prioritized roadmap with acceptance criteria
+
+- `docs/todo.md`
+
+## 14. test: enforce year-specific appointments and historical grade integrity
 
 - `results/academic-year-validation.txt`
+- `sql/27_academic_year_validation.sql`
 
-## 10. demo: show different teachers in successive academic years
-
-- `sql/28_academic_year_demo.sql`
-
-## 11. test: record academic year demo evidence
+## 15. demo: show different teachers in successive academic years
 
 - `results/academic-year-demo.txt`
+- `sql/28_academic_year_demo.sql`
 
-## 12. demo: display actual DDL and prove CRUD for all eleven tables
-
-- `sql/29_defense_demo.sql`
-
-## 13. test: record crud coverage audit evidence
-
-- `results/crud-coverage-audit.txt`
-
-## 14. test: record defense demo evidence
+## 16. demo: display actual DDL and prove CRUD for all eleven tables
 
 - `results/defense-demo.txt`
+- `sql/29_defense_demo.sql`
 
-## 15. docs: explain year values migration and historical grade limits
+## 17. docs: explain year values migration and historical grade limits
 
 - `docs/academic-year-change.md`
 
-## 16. docs: prepare instructor demonstration with per-table CRUD matrix
+## 18. docs: prepare instructor demonstration with per-table CRUD matrix
 
 - `docs/defense-guide.md`
 
-## 17. test: record current validation summary evidence
+## 19. test: summarize current Oracle and native-model evidence
 
 - `results/current-validation-summary.txt`
 
-## 18. report: filter grade searches by meaningful names and show full details
+## 20. report: filter grade searches by meaningful names and show full details
 
 - `sql/05_search.sql`
 
-## 19. test: record search evidence
-
-- `results/search.txt`
-
-## 20. report: apply instructor presentation rules to all five reports
-
-- `sql/06_reports.sql`
-
-## 21. test: record reports evidence
+## 21. report: apply instructor presentation rules to all five reports
 
 - `results/reports.txt`
+- `sql/06_reports.sql`
 
 ## 22. demo: explain related-object keyword searches and cursor variants
 
 - `sql/30_teacher_select_rules_demo.sql`
 
-## 23. test: record teacher select demo evidence
-
-- `results/teacher-select-demo.txt`
-
-## 24. test: verify homonyms literal keywords full details and rollback
+## 23. test: verify homonyms literal keywords full details and rollback
 
 - `sql/31_teacher_select_rules_validation.sql`
 
-## 25. test: record teacher select validation evidence
-
-- `results/teacher-select-validation.txt`
-
-## 26. test: audit all seven final SELECT projections filters and ordering
-
-- `scripts/Validate-Teacher-Select-Rules.py`
-
-## 27. test: record teacher select source audit evidence
+## 24. test: audit all seven final SELECT projections filters and ordering
 
 - `results/teacher-select-source-audit.txt`
+- `scripts/Validate-Teacher-Select-Rules.py`
 
-## 28. migration: update reporting programs without modifying table data
+## 25. migration: update reporting programs without modifying table data
 
 - `sql/32_update_reporting.sql`
 
-## 29. test: record reporting update evidence
-
-- `results/reporting-update.txt`
-
-## 30. test: record teacher select data preservation evidence
-
-- `results/teacher-select-data-preservation.txt`
-
-## 31. docs: transcribe instructor rules and explain the university cursor example
+## 26. docs: transcribe instructor rules and explain the university cursor example
 
 - `docs/teacher-select-rules.md`
 
-## 32. query: add complete filtered SELECT lists for all eleven tables
-
-- `sql/33_select_each_table.sql`
-
-## 33. test: record table selects evidence
+## 27. query: add complete filtered SELECT lists for all eleven tables
 
 - `results/table-selects.txt`
+- `sql/33_select_each_table.sql`
 
-## 34. db: install eleven read-only declared cursor procedures
-
-- `sql/34_cursor_procedures_each_table.sql`
-
-## 35. test: record table cursor installation evidence
-
-- `results/table-cursor-installation.txt`
-
-## 36. demo: show all table cursors and meaningful filter examples
-
-- `sql/35_cursor_procedures_demo.sql`
-
-## 37. test: record table cursor demo evidence
+## 28. demo: show all table cursors and meaningful filter examples
 
 - `results/table-cursor-demo.txt`
+- `sql/35_cursor_procedures_demo.sql`
 
-## 38. test: validate cursor cardinality filters inputs and full data restoration
+## 29. test: validate cursor cardinality filters inputs and full data restoration
 
 - `sql/36_cursor_procedures_validation.sql`
 
-## 39. test: record table cursor validation evidence
-
-- `results/table-cursor-validation.txt`
-
-## 40. build: generate standalone queries and cursor procedures from one catalogue
+## 30. build: generate standalone queries and cursor procedures from one catalogue
 
 - `scripts/Build-Table-Cursor-SQL.py`
 
-## 41. test: verify query cursor equivalence and presentation rules
-
-- `scripts/Validate-Table-Cursor-SQL.py`
-
-## 42. test: record table cursor source audit evidence
-
-- `results/table-cursor-source-audit.txt`
-
-## 43. test: record table cursor data preservation evidence
-
-- `results/table-cursor-data-preservation.txt`
-
-## 44. test: record table cursor privileges evidence
-
-- `results/table-cursor-privileges.txt`
-
-## 45. data: seed original appointments in academic year 2025
+## 31. data: seed original appointments in academic year 2025
 
 - `sql/03_seed_data.sql`
 
-## 46. data: place SIT and KST sample assignments in academic year 2026
+## 32. data: place SIT and KST sample assignments in academic year 2026
 
 - `sql/25_curriculum_example.sql`
 
-## 47. test: record validation evidence
+## 33. test: validate core business rules
 
 - `results/validation.txt`
+- `sql/07_validation.sql`
 
-## 48. db: adapt standalone procedures and cursors
+## 34. db: adapt standalone procedures and cursors
 
 - `sql/10_standalone_programs.sql`
 
-## 49. test: record lesson demo evidence
+## 35. demo: update lesson procedure examples
 
 - `results/lesson-demo.txt`
+- `sql/11_lesson_demo.sql`
 
-## 50. test: record lesson validation evidence
+## 36. test: validate procedures and cursor output
 
 - `results/lesson-validation.txt`
+- `sql/12_lesson_validation.sql`
 
-## 51. test: validate scoped many-to-many assignments
+## 37. test: validate scoped many-to-many assignments
 
+- `results/many-teachers-validation.txt`
 - `sql/16_many_teachers_validation.sql`
 
-## 52. demo: execute all 44 CRUD operations and restore all eleven tables
+## 38. demo: show curriculum-specific teacher lists
 
-- `sql/18_crud_all_tables.sql`
+- `results/many-teachers-demo.txt`
+- `sql/17_many_teachers_demo.sql`
 
-## 53. test: record crud all tables evidence
+## 39. demo: execute all 44 CRUD operations and restore all eleven tables
 
 - `results/crud-all-tables.txt`
+- `sql/18_crud_all_tables.sql`
 
-## 54. test: record crud validation evidence
+## 40. test: retain DELETE atomicity and minimum counts
 
 - `results/crud-validation.txt`
+- `sql/19_crud_validation.sql`
 
-## 55. test: validate specialty and semester rules
+## 41. test: validate composite grade assignment FK
+
+- `results/grade-teacher-validation.txt`
+- `sql/22_grade_teacher_validation.sql`
+
+## 42. test: validate specialty and semester rules
 
 - `sql/23_curriculum_validation.sql`
 
-## 56. test: record curriculum validation evidence
-
-- `results/curriculum-validation.txt`
-
-## 57. test: verify permissions using six real teacher logins
-
-- `scripts/CheckTeacherGrading.java`
-
-## 58. test: record teacher authorization evidence
+## 43. test: verify permissions using six real teacher logins
 
 - `results/teacher-authorization.txt`
+- `scripts/CheckTeacherGrading.java`
 
-## 59. build: assemble the academic-year and table-list cursor release
+## 44. test: verify two-session writer isolation
 
-- `scripts/Assemble-Academic-Year-SQL.py`
-- `scripts/Assemble-Curriculum-SQL.py`
-- `scripts/Assemble-SQL.py`
-- `sql/13_build.sql`
+- `scripts/CheckConcurrentWrites.java`
 
-## 60. test: record full build validation evidence
+## 45. build: assemble and verify the academic-year release from an empty schema
 
 - `results/full-build-validation.txt`
+- `scripts/Assemble-Academic-Year-SQL.py`
+- `sql/13_build.sql`
 
-## 61. data: export current fictional sample records
-
-- `sql/09_sample_data.sql`
-
-## 62. test: record sample data evidence
+## 46. data: export current fictional sample records
 
 - `results/sample-data.txt`
+- `sql/09_sample_data.sql`
 
-## 63. docs: extract current report data
-
-- `sql/14_documentation_data.sql`
-
-## 64. test: record documentation data evidence
+## 47. docs: extract current report data
 
 - `results/documentation-data.txt`
 
-## 65. test: validate native metadata against actual Oracle schema
-
-- `scripts/Validate-DataModeler.py`
-
-## 66. test: record model validation evidence
-
-- `results/model-validation.txt`
-
-## 67. test: record schema snapshot evidence
+## 48. test: validate native metadata against actual Oracle schema
 
 - `results/schema-snapshot.txt`
 
-## 68. model: synchronize complete native logical relational and physical design
+## 49. model: synchronize complete native logical relational and physical design
 
 - `models/university/logical/entity/seg_0/08017D41-A7A4-49A6-8E6A-A64E3A314A23.xml`
-- `models/university/logical/entity/seg_0/3C568D34-718B-1372-270D-6EF980979BE6.xml`
-- `models/university/logical/relation/seg_0/B82190C7-7275-158B-EDF4-859F9B484280.xml`
-- `models/university/logical/subviews/0E327345-A259-0025-22A5-5A923728FDE8.xml`
-- `models/university/mapping/ExtendedMap_RM1CFB6451-B9AC-ED07-5D24-908CFC3FAB15.xml`
-- `models/university/rel/1CFB6451-908CFC3FAB15/foreignkey/seg_0/E33EF9F8-9CFA-DE7D-4545-16AD6E3E773A.xml`
-- `models/university/rel/1CFB6451-908CFC3FAB15/phys/32076570-BF29817DFF70/Table/seg_0/482E6F98-6F19-4959-94AC-F85C091ED33D.xml`
-- `models/university/rel/1CFB6451-908CFC3FAB15/phys/32076570-BF29817DFF70/Table/seg_0/ED8E42E8-3AC9-7C2D-25D1-25483ECD2C16.xml`
-- `models/university/rel/1CFB6451-908CFC3FAB15/subviews/5EF645B8-FD94-1BAE-8730-90A127B2F2E9.xml`
+- `models/university/logical/entity/seg_0/A7788236-1D66-7223-651F-26E754E7C746.xml`
+- `models/university/logical/relation/seg_0/07933D0C-3571-48DC-8B78-79364B7DA8A7.xml`
+- `models/university/logical/relation/seg_0/F89677A3-DDB2-4A06-A955-FA8210B0FC50.xml`
+- `models/university/rel/1CFB6451-908CFC3FAB15/table/seg_0/10AC015B-BD51-26AB-723A-E1DF6E978424.xml`
 - `models/university/rel/1CFB6451-908CFC3FAB15/table/seg_0/482E6F98-6F19-4959-94AC-F85C091ED33D.xml`
-- `models/university/rel/1CFB6451-908CFC3FAB15/table/seg_0/ED8E42E8-3AC9-7C2D-25D1-25483ECD2C16.xml`
 
-## 69. diagram: refresh logical model visualization
-
-- `docs/diagrams/logical.pdf`
-- `docs/diagrams/logical.png`
-- `docs/diagrams/logical.svg`
-
-## 70. diagram: refresh relational model visualization
-
-- `docs/diagrams/relational.pdf`
-- `docs/diagrams/relational.png`
-- `docs/diagrams/relational.svg`
-
-## 71. docs: explain every table and normalization
+## 50. docs: explain every table and normalization
 
 - `docs/data-dictionary.md`
 
-## 72. docs: explain specialty-specific teaching and semesters
+## 51. docs: map all twelve direct relationships
+
+- `docs/relationship-matrix.md`
+
+## 52. docs: explain specialty-specific teaching and semesters
 
 - `docs/curriculum-change.md`
 
-## 73. docs: explain authenticated grading boundaries
+## 53. docs: explain authenticated grading boundaries
 
 - `docs/grading-authorization.md`
 
-## 74. docs: document CRUD coverage and rollback
+## 54. docs: document CRUD coverage and rollback
 
 - `docs/crud-coverage.md`
 
-## 75. docs: explain current reports and table-list cursor usage
+## 55. docs: update usage and model opening instructions
 
 - `docs/usage-and-results.md`
 
-## 76. docs: explain the saved academic-year model keys
-
-- `models/README.md`
-
-## 77. docs: refresh portfolio overview
+## 56. docs: refresh portfolio overview
 
 - `README.md`
 
-## 78. docs: record local commit authorization and project progress
+## 57. docs: record review results and proposed commit groups
 
 - `docs/activity-log.md`
-
-## 79. docs: record the authorized granular commit plan
-
+- `docs/pre-commit-review.md`
 - `docs/review-of-changes.md`
 
-## 80. test: record pdf visual validation evidence
+## 58. chore: refresh results/pdf-visual-validation.txt
 
 - `results/pdf-visual-validation.txt`
 
-## 81. chore: refresh scripts/Render-DataModeler-Diagrams.py
+## 59. chore: refresh results/strict-report-cursor.txt
 
-- `scripts/Render-DataModeler-Diagrams.py`
+- `results/strict-report-cursor.txt`
 
-## 82. docs: record granular local commit history
+## 60. chore: refresh results/strict-report-data-preservation.txt
+
+- `results/strict-report-data-preservation.txt`
+
+## 61. chore: refresh sql/04_data_corrections.sql
+
+- `sql/04_data_corrections.sql`
+
+## 62. docs: record completed commit groups
 
 - `docs/commit-log.md`
