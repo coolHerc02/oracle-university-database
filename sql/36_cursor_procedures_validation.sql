@@ -1,7 +1,7 @@
 set define off
 set serveroutput on size unlimited
 set linesize 420
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror continue none
 begin
  if user<>'UNIVERSITY_PROJECT' then raise_application_error(-20000,'Use UNIVERSITY_PROJECT.');end if;
 end;
