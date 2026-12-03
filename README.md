@@ -15,14 +15,14 @@ Use sql/28_academic_year_demo.sql for teacher changes across years and sql/29_de
 - DISCIPLINE_TEACHERS has PK `(curriculum_id,teacher_id,academic_year)`.
 - GRADES has PK `(faculty_number,curriculum_id)` and FK `(curriculum_id,teacher_id,academic_year)` to the teaching assignment.
 - A grade must match the student's specialty. Teachers require explicit assignments in that specialty.
-- At least two graded courses per student and two distinct catalogue courses per teacher.
+- At least two graded courses per student and two distinct catalogue courses per active teacher/year.
 - Full CRUD for every table: **44 executed operations and 56 checks**, including exact restoration after rollback.
 - Five reports, eleven additional table-list cursor procedures, transactions, savepoints, sequences and BEFORE/AFTER triggers.
 - Native Data Modeler logical, relational and Oracle physical metadata.
 
 The same SA course is in semester 6 for SIT and semester 4 for KST. Teacher 1 is assigned
 to both; teacher 2 only to KST. Real teacher-login tests prove KST permission does not authorize SIT grading.
-Data: 20 students, 6 teachers, 15 courses, 46 curriculum entries, 53 assignments, 64 grades.
+Data: 20 students, 6 teachers, 15 courses, 46 curriculum entries, 54 assignments, 64 grades.
 All sample names, contacts and grades are fictional.
 
 ## Run locally
@@ -48,12 +48,12 @@ Account creation is a separate, explicitly authorized local administrator step u
 scripts/Initialize-TeacherAccounts.ps1. Credentials stay local under Windows DPAPI.
 
 Use explicit *_curriculum_teacher methods for specialty-specific administrative assignments.
-Legacy catalogue-only helpers select the lowest curriculum_id; they do not grant every specialty.
+Legacy catalogue-only helpers reject ambiguous curricula: supply specialty or an explicit curriculum. Existing authors cannot be reassigned; co-teachers may not edit or delete a colleague's grade.
 Use update_curriculum for semester changes.
 
 ## Verification
 
-**468 Oracle checks** and **384 native model structural checks** passed.
+**662 Oracle checks** and **384 native model structural checks** passed.
 Final reports hide surrogate IDs, filter by meaningful names, and include contact details.
 Declared keyword cursors implement the instructor's related-object search example.
 
@@ -66,11 +66,14 @@ Declared keyword cursors implement the instructor's related-object search exampl
 | CRUD and restoration | 56 | [Output](results/crud-all-tables.txt) |
 | DELETE safety | 20 | [Output](results/crud-validation.txt) |
 | Grade assignment FK | 16 | [Output](results/grade-teacher-validation.txt) |
-| Six real teacher accounts | 53 | [Output](results/teacher-authorization.txt) |
+| Six real teacher accounts | 57 | [Output](results/teacher-authorization.txt) |
 | Curriculum rules | 25 | [Output](results/curriculum-validation.txt) |
 | Academic-year appointment rules | 30 | [Output](results/academic-year-validation.txt) |
 | Instructor SELECT and keyword cursor rules | 39 | [Output](results/teacher-select-validation.txt) |
 | Eleven table-list cursor procedures | 91 | [Output](results/table-cursor-validation.txt) |
+| Standalone CRUD | 56 | [Output](results/standalone-crud-validation.txt) |
+| Completion rules and REF CURSOR | 50 | [Output](results/completion-validation.txt) |
+| Pending-transaction preservation | 84 | [Output](results/demo-transaction-validation.txt) |
 | Native models | 384 | [Output](results/model-validation.txt) |
 
 The [cold build](results/full-build-validation.txt) ran in an empty temporary schema that was
@@ -103,3 +106,11 @@ Scope: one current specialty per student, one course occurrence per specialty an
 Academic-year appointments are modeled. Retakes and full edit history are not modeled. NOWAIT table locks serialize
 coursework-scale writes; a larger system would need finer-grained concurrency.
 The private academic report, real student identifier and original materials are excluded.
+
+## PL/SQL completion - 3 December 2026
+
+49 standalone procedure objects now provide per-table C/U/D entry points and read cursors. The 15 reference-table writes are in `sql/37_standalone_crud.sql`; run `sql/38_standalone_crud_validation.sql` for full coverage or `sql/39_standalone_crud_demo.sql` for a short demonstration. `sql/41_update_completion.sql` upgrades the previous current release in a separate session (DDL commits).
+
+Co-teachers cannot update or delete another author's grade. Future authority transfer is deliberately not implemented. Each active teacher/year needs two distinct catalogue disciplines; bundle methods start or remove a year atomically. One approved fictional KST Mathematics appointment was added, preserving all 64 grades.
+
+24 demo/test scripts preserve pre-existing pending work; 18 injected failures prove cleanup as well. Service IDs remain internal keys and never appear in presentation cursors. [Detailed guide](docs/plsql-completion.md) · [Future improvements](docs/todo.md).
