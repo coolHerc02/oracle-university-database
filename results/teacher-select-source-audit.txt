@@ -28,5 +28,7 @@ PASS: 06_reports.sql report 5 hides surrogate IDs
 PASS: 06_reports.sql report 5 filters by meaningful values
 PASS: 06_reports.sql report 5 has explicit ordering
 PASS: 06_reports.sql report 5 includes entity contact data
+PASS: Academic REF CURSOR getter is present
+PASS: Academic REF CURSOR has explicit non-surrogate output and a natural-key filter
 PASS: Aggregate subqueries group by entity keys and the academic-year dimension
-TEACHER_SELECT_SOURCE_AUDIT_PASSED: 31 checks; 7 final queries
+TEACHER_SELECT_SOURCE_AUDIT_PASSED: 33 checks; 7 final queries
