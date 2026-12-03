@@ -1,4 +1,5 @@
 set define off
+whenever sqlerror continue none
 set long 1000000
 set longchunksize 32767
 set serveroutput on
