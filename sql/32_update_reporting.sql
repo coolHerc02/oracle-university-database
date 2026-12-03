@@ -1,4 +1,6 @@
--- Reporting-only update for the current eleven-table academic-year release.
+-- Program refresh for an already aligned current academic-year release.
+-- For an upgrade from before 3 December 2026 use 41_update_completion.sql instead:
+-- it also installs all standalone CRUD objects and aligns the approved sample load.
 -- Oracle CREATE OR REPLACE commits DDL; run after finishing your own transaction.
 set define off
 set serveroutput on
@@ -97,6 +99,12 @@ create or replace package university_api as
     );
     type t_grade_list is table of t_grade_input index by pls_integer;
 
+    type t_curriculum_input is record(specialty_id number,discipline_id number,semester_no number,teacher_id number,academic_year number);
+    type t_curriculum_list is table of t_curriculum_input index by pls_integer;
+    procedure add_curricula(p_items t_curriculum_list,p_ids out sys.odcinumberlist);
+    procedure assign_teacher_year(p_teacher number,p_year number,p_curricula sys.odcinumberlist);
+    procedure unassign_teacher_year(p_teacher number,p_year number);
+    procedure create_teacher_for_curricula(p_first varchar2,p_middle varchar2,p_last varchar2,p_title number,p_phone varchar2,p_email varchar2,p_curricula sys.odcinumberlist,p_year number,p_teacher out number);
     function write_allowed return boolean;
     procedure backfill_grade_teachers;
     procedure migrate_legacy_curriculum;
@@ -140,19 +148,19 @@ create or replace package university_api as
     );
     procedure add_discipline(
         p_name varchar2, p_semester_no number, p_teacher_id number,
-        p_discipline_id out number,p_academic_year number default null
+        p_discipline_id out number,p_academic_year number default null,p_specialty number default null
     );
     procedure update_discipline(
         p_discipline_id number, p_name varchar2,
         p_semester_no number default null
     );
-    procedure assign_teacher(p_discipline_id number, p_teacher_id number,p_academic_year number default null);
-    procedure unassign_teacher(p_discipline_id number, p_teacher_id number,p_academic_year number default null);
-    procedure replace_teacher(p_discipline_id number, p_old_teacher_id number, p_new_teacher_id number,p_academic_year number default null);
+    procedure assign_teacher(p_discipline_id number, p_teacher_id number,p_academic_year number default null,p_specialty number default null);
+    procedure unassign_teacher(p_discipline_id number, p_teacher_id number,p_academic_year number default null,p_specialty number default null);
+    procedure replace_teacher(p_discipline_id number, p_old_teacher_id number, p_new_teacher_id number,p_academic_year number default null,p_specialty number default null);
     procedure create_teacher_for_disciplines(
         p_first_name varchar2, p_middle_name varchar2, p_last_name varchar2,
         p_title_id number, p_phone varchar2, p_email varchar2,
-        p_discipline_ids sys.odcinumberlist, p_teacher_id out number, p_academic_year number default null
+        p_discipline_ids sys.odcinumberlist, p_teacher_id out number, p_academic_year number default null,p_specialty number default null
     );
     procedure set_grade(
         p_faculty_number varchar2, p_discipline_id number,
@@ -181,6 +189,11 @@ create or replace package body university_api as
     begin
       select count(*) into n from teachers t where (select count(distinct c.discipline_id) from discipline_teachers dt join curriculum c on c.curriculum_id=dt.curriculum_id where dt.teacher_id=t.teacher_id)<2;
       if n>0 then raise_application_error(-20041,'Every teacher needs TWO distinct catalogue disciplines.');end if;
+      select count(*) into n from (
+        select dt.teacher_id,dt.academic_year from discipline_teachers dt join curriculum c on c.curriculum_id=dt.curriculum_id
+        group by dt.teacher_id,dt.academic_year having count(distinct c.discipline_id)<2
+      );
+      if n>0 then raise_application_error(-20175,'Every active teacher-year needs TWO distinct catalogue disciplines. Assign the year as a bundle.');end if;
       select count(*) into n from curriculum c where not exists(select 1 from discipline_teachers dt where dt.curriculum_id=c.curriculum_id);
       if n>0 then raise_application_error(-20047,'Every curriculum entry needs a teacher.');end if;
       select count(*) into n from students s where (select count(*) from grades g where g.faculty_number=s.faculty_number)<2;
@@ -233,32 +246,40 @@ create or replace package body university_api as
       return assignment_year(p_id,p_teacher,p_year);
     end;
 
+    function unique_specialty(p_specialty number) return number is n number;r number;
+    begin
+      if p_specialty is not null then return p_specialty;end if;
+      select count(*),min(specialty_id) into n,r from specialties;
+      if n<>1 then raise_application_error(-20173,'Specify specialty explicitly.');end if;
+      return r;
+    end;
+    function unique_curriculum(p_discipline number,p_specialty number) return number is n number;r number;
+    begin
+      select count(*),min(curriculum_id) into n,r from curriculum
+      where discipline_id=p_discipline and (p_specialty is null or specialty_id=p_specialty);
+      if n>1 then raise_application_error(-20173,'Multiple specialty curricula: specify specialty or use a curriculum method.');end if;
+      return nvl(r,-1); -- preserves the actual FK/missing-assignment errors
+    end;
     function resolve_grade_teacher(p_discipline_id number,p_teacher_id number,p_year number) return number is
-        l_teacher number; l_count number;
+        l_teacher number;l_count number;
     begin
         if sys_context('USERENV','SESSION_USER')=sys_context('USERENV','CURRENT_USER') then
-            -- Schema owner is the administrator. NULL keeps legacy demo calls
-            -- compatible by selecting a documented sample-data assignment.
             l_teacher:=p_teacher_id;
             if l_teacher is null then
-                select min(teacher_id) into l_teacher from discipline_teachers where curriculum_id=p_discipline_id and academic_year=p_year;
+                select count(*),min(teacher_id) into l_count,l_teacher from discipline_teachers
+                where curriculum_id=p_discipline_id and academic_year=p_year;
+                if l_count>1 then raise_application_error(-20174,'Multiple appointed teachers: specify grading teacher explicitly.');end if;
             end if;
         else
             select min(teacher_id) into l_teacher from teachers
             where sys_context('USERENV','SESSION_USER')='UP_TEACHER_'||to_char(teacher_id,'TM9');
-            if l_teacher is null then raise_application_error(-20100,'No teacher mapped to this authenticated Oracle login.'); end if;
-            if p_teacher_id is not null and p_teacher_id<>l_teacher then
-                raise_application_error(-20101,'Cannot impersonate another teacher.');
-            end if;
+            if l_teacher is null then raise_application_error(-20100,'No teacher mapped to this authenticated Oracle login.');end if;
+            if p_teacher_id is not null and p_teacher_id<>l_teacher then raise_application_error(-20101,'Cannot impersonate another teacher.');end if;
         end if;
         select count(*) into l_count from discipline_teachers
         where curriculum_id=p_discipline_id and teacher_id=l_teacher and academic_year=p_year;
         if l_count<>1 then
-            if sys_context('USERENV','SESSION_USER')=sys_context('USERENV','CURRENT_USER') then
-                -- Return an impossible non-null key so the actual composite FK
-                -- raises ORA-02291; never simulate system errors with RAISE_APPLICATION_ERROR.
-                return nvl(l_teacher,-1);
-            end if;
+            if sys_context('USERENV','SESSION_USER')=sys_context('USERENV','CURRENT_USER') then return nvl(l_teacher,-1);end if;
             raise_application_error(-20102,'This teacher does not teach this discipline.');
         end if;
         return l_teacher;
@@ -289,7 +310,7 @@ create or replace package body university_api as
     procedure add_curriculum(p_specialty number,p_discipline number,p_semester number,p_teacher number,p_id out number,p_academic_year number default null) is
     begin
       begin_change;p_id:=curriculum_seq.nextval;
-      insert into curriculum values(p_id,p_specialty,p_discipline,p_semester);
+      insert into curriculum(curriculum_id,specialty_id,discipline_id,semester_no) values(p_id,p_specialty,p_discipline,p_semester);
       insert into discipline_teachers(curriculum_id,teacher_id,academic_year) values(p_id,p_teacher,nvl(p_academic_year,current_academic_year));finish_change;
     exception when others then cancel_change;raise;
     end;
@@ -328,7 +349,15 @@ create or replace package body university_api as
       begin_change;
       select count(*) into n from students s join curriculum c on c.specialty_id=s.specialty_id where s.faculty_number=p_number and c.curriculum_id=p_id;
       if n<>1 then raise_application_error(-20140,'Grade curriculum must match the student specialty.');end if;
-      y:=grade_year(p_number,p_id,p_academic_year,p_teacher);t:=resolve_grade_teacher(p_id,p_teacher,y);
+      y:=grade_year(p_number,p_id,p_academic_year,p_teacher);
+      -- Existing author is retained when the administrator omits a teacher.
+      -- Authenticated teachers can never take over a colleague's grade.
+      select count(*),min(teacher_id) into n,t from grades where faculty_number=p_number and curriculum_id=p_id;
+      if n=1 and p_teacher is not null and t<>p_teacher then
+        raise_application_error(-20176,'Only the original grading teacher may change this grade.');
+      end if;
+      if n=1 and p_teacher is null then t:=resolve_grade_teacher(p_id,t,y);
+      else t:=resolve_grade_teacher(p_id,p_teacher,y);end if;
       merge into grades g using(select p_number f,p_id c from dual) x on(g.faculty_number=x.f and g.curriculum_id=x.c)
       when matched then update set grade_value=p_grade,grade_date=trunc(p_date),teacher_id=t
       when not matched then insert(faculty_number,curriculum_id,grade_value,grade_date,teacher_id,academic_year) values(p_number,p_id,p_grade,trunc(p_date),t,y);
@@ -366,7 +395,7 @@ create or replace package body university_api as
         p_title_id number, p_phone varchar2, p_email varchar2,
         p_disciplines t_discipline_list,
         p_teacher_id out number, p_discipline_ids out sys.odcinumberlist
-    ) is
+    ) is l_specialty number;
     begin
         begin_change;
         if p_disciplines.count < 2 or p_disciplines.first <> 1
@@ -381,8 +410,9 @@ create or replace package body university_api as
             p_discipline_ids.extend;
             p_discipline_ids(i) := disciplines_seq.nextval;
             insert into disciplines(discipline_id,discipline_name) values(p_discipline_ids(i),p_disciplines(i).discipline_name);
+            l_specialty:=unique_specialty(p_disciplines(i).specialty_id);
             insert into curriculum(curriculum_id,specialty_id,discipline_id,semester_no)
-            select curriculum_seq.nextval,nvl(p_disciplines(i).specialty_id,(select min(specialty_id) from specialties)),p_discipline_ids(i),p_disciplines(i).semester_no from dual;
+            values(curriculum_seq.nextval,l_specialty,p_discipline_ids(i),p_disciplines(i).semester_no);
             insert into discipline_teachers(curriculum_id,teacher_id,academic_year)
             select curriculum_id,p_teacher_id,nvl(p_disciplines(i).academic_year,current_academic_year) from curriculum where discipline_id=p_discipline_ids(i);
         end loop;
@@ -481,11 +511,11 @@ create or replace package body university_api as
         raise;
     end;
 
-    procedure add_discipline(p_name varchar2,p_semester_no number,p_teacher_id number,p_discipline_id out number,p_academic_year number default null) is cid number;
+    procedure add_discipline(p_name varchar2,p_semester_no number,p_teacher_id number,p_discipline_id out number,p_academic_year number default null,p_specialty number default null) is cid number;sp number;
     begin
-      begin_change;p_discipline_id:=disciplines_seq.nextval;cid:=curriculum_seq.nextval;
+      begin_change;sp:=unique_specialty(p_specialty);p_discipline_id:=disciplines_seq.nextval;cid:=curriculum_seq.nextval;
       insert into disciplines(discipline_id,discipline_name) values(p_discipline_id,p_name);
-      insert into curriculum select cid,min(specialty_id),p_discipline_id,p_semester_no from specialties;
+      insert into curriculum(curriculum_id,specialty_id,discipline_id,semester_no) values(cid,sp,p_discipline_id,p_semester_no);
       insert into discipline_teachers(curriculum_id,teacher_id,academic_year) values(cid,p_teacher_id,nvl(p_academic_year,current_academic_year));finish_change;
     exception when others then cancel_change;raise;
     end;
@@ -499,28 +529,28 @@ create or replace package body university_api as
     exception when others then cancel_change;raise;
     end;
 
-    procedure assign_teacher(p_discipline_id number,p_teacher_id number,p_academic_year number default null) is c number;
+    procedure assign_teacher(p_discipline_id number,p_teacher_id number,p_academic_year number default null,p_specialty number default null) is c number;
     begin
-      select min(curriculum_id) into c from curriculum where discipline_id=p_discipline_id;
+      c:=unique_curriculum(p_discipline_id,p_specialty);
       assign_curriculum_teacher(nvl(c,-1),p_teacher_id,p_academic_year);
     end;
 
-    procedure unassign_teacher(p_discipline_id number,p_teacher_id number,p_academic_year number default null) is c number;
+    procedure unassign_teacher(p_discipline_id number,p_teacher_id number,p_academic_year number default null,p_specialty number default null) is c number;
     begin
-      select min(curriculum_id) into c from curriculum where discipline_id=p_discipline_id;
+      c:=unique_curriculum(p_discipline_id,p_specialty);
       unassign_curriculum_teacher(nvl(c,-1),p_teacher_id,p_academic_year);
     end;
 
-    procedure replace_teacher(p_discipline_id number,p_old_teacher_id number,p_new_teacher_id number,p_academic_year number default null) is c number;
+    procedure replace_teacher(p_discipline_id number,p_old_teacher_id number,p_new_teacher_id number,p_academic_year number default null,p_specialty number default null) is c number;
     begin
-      select min(curriculum_id) into c from curriculum where discipline_id=p_discipline_id;
+      c:=unique_curriculum(p_discipline_id,p_specialty);
       replace_curriculum_teacher(nvl(c,-1),p_old_teacher_id,p_new_teacher_id,p_academic_year);
     end;
 
     procedure create_teacher_for_disciplines(
         p_first_name varchar2, p_middle_name varchar2, p_last_name varchar2,
         p_title_id number, p_phone varchar2, p_email varchar2,
-        p_discipline_ids sys.odcinumberlist, p_teacher_id out number, p_academic_year number default null
+        p_discipline_ids sys.odcinumberlist, p_teacher_id out number, p_academic_year number default null,p_specialty number default null
     ) is
         l_count pls_integer; l_curriculum number; l_year number;
     begin
@@ -532,12 +562,54 @@ create or replace package body university_api as
         insert into teachers(teacher_id,first_name,middle_name,last_name,title_id,phone,email)
         values(p_teacher_id,p_first_name,p_middle_name,p_last_name,p_title_id,p_phone,p_email);
         for i in 1..l_count loop
-            select nvl(min(curriculum_id),-1) into l_curriculum from curriculum where discipline_id=p_discipline_ids(i);
+            l_curriculum:=unique_curriculum(p_discipline_ids(i),p_specialty);
             l_year:=assignment_year(l_curriculum,null,p_academic_year);
             insert into discipline_teachers(curriculum_id,teacher_id,academic_year) values(l_curriculum,p_teacher_id,l_year);
         end loop;
         finish_change;
     exception when others then cancel_change; raise;
+    end;
+
+    procedure add_curricula(p_items t_curriculum_list,p_ids out sys.odcinumberlist) is
+    begin
+      begin_change;
+      if p_items.count=0 or p_items.first<>1 or p_items.last<>p_items.count then raise_application_error(-20030,'Supply consecutive curriculum entries.');end if;
+      p_ids:=sys.odcinumberlist();
+      for i in 1..p_items.count loop
+        p_ids.extend;p_ids(i):=curriculum_seq.nextval;
+        insert into curriculum(curriculum_id,specialty_id,discipline_id,semester_no) values(p_ids(i),p_items(i).specialty_id,p_items(i).discipline_id,p_items(i).semester_no);
+        insert into discipline_teachers(curriculum_id,teacher_id,academic_year) values(p_ids(i),p_items(i).teacher_id,p_items(i).academic_year);
+      end loop;
+      finish_change;
+    exception when others then cancel_change;raise;
+    end;
+    procedure assign_teacher_year(p_teacher number,p_year number,p_curricula sys.odcinumberlist) is n number;
+    begin
+      begin_change;
+      begin n:=p_curricula.count;exception when collection_is_null then n:=0;end;
+      if n<2 then raise_application_error(-20030,'Supply at least two curriculum entries for a new teacher-year.');end if;
+      for i in 1..n loop insert into discipline_teachers(curriculum_id,teacher_id,academic_year) values(p_curricula(i),p_teacher,p_year);end loop;
+      finish_change;
+    exception when others then cancel_change;raise;
+    end;
+    procedure unassign_teacher_year(p_teacher number,p_year number) is
+    begin
+      begin_change;
+      delete from discipline_teachers where teacher_id=p_teacher and academic_year=p_year;
+      if sql%rowcount=0 then raise_application_error(-20072,'Teacher-year appointments not found.');end if;
+      finish_change;
+    exception when others then cancel_change;raise;
+    end;
+    procedure create_teacher_for_curricula(p_first varchar2,p_middle varchar2,p_last varchar2,p_title number,p_phone varchar2,p_email varchar2,p_curricula sys.odcinumberlist,p_year number,p_teacher out number) is n number;
+    begin
+      begin_change;
+      begin n:=p_curricula.count;exception when collection_is_null then n:=0;end;
+      if n<2 then raise_application_error(-20030,'Supply at least two explicit curriculum entries.');end if;
+      p_teacher:=teachers_seq.nextval;
+      insert into teachers(teacher_id,first_name,middle_name,last_name,title_id,phone,email) values(p_teacher,p_first,p_middle,p_last,p_title,p_phone,p_email);
+      for i in 1..n loop insert into discipline_teachers(curriculum_id,teacher_id,academic_year) values(p_curricula(i),p_teacher,p_year);end loop;
+      finish_change;
+    exception when others then cancel_change;raise;
     end;
 
     procedure set_grade(p_faculty_number varchar2,p_discipline_id number,p_grade_value number,p_grade_date date,p_teacher_id number default null,p_academic_year number default null) is
@@ -591,7 +663,11 @@ create or replace package body university_api as
     procedure get_academic_report(p_faculty_number varchar2, p_result out sys_refcursor) is
     begin
         open p_result for
-        select * from v_academic_report where faculty_number = p_faculty_number
+        select faculty_number,student_name,student_email,specialty_name,study_year_no,year_label,
+               discipline_name,semester_no,teacher_count,teacher_name,academic_title,teacher_phone,teacher_email,
+               grade_value,grade_label,grade_date,is_passing,academic_year,academic_year_label,
+               grading_teacher_name,grading_teacher_title,grading_teacher_phone,grading_teacher_email,average_grade
+        from v_academic_report where faculty_number = p_faculty_number
         order by semester_no, discipline_name, discipline_id;
     end;
 
@@ -772,6 +848,12 @@ create or replace package body teacher_grading as
         if n<>1 then raise_application_error(-20102,'This teacher does not teach this discipline.'); end if;
         return t;
     end;
+    procedure require_own_grade(p_student varchar2,p_discipline number,p_teacher number) is author number;
+    begin
+      select teacher_id into author from grades where faculty_number=p_student and curriculum_id=university_api.curriculum_for(p_student,p_discipline);
+      if author<>p_teacher then raise_application_error(-20176,'Only the original grading teacher may update or delete this grade.');end if;
+    exception when no_data_found then raise_application_error(-20062,'Grade does not exist.');
+    end;
     procedure insert_grade(p_student varchar2,p_discipline number,p_grade number,p_date date,p_academic_year number default null) is t number;n number;
     begin
         savepoint teacher_grade_change;
@@ -789,6 +871,7 @@ create or replace package body teacher_grading as
         t:=assigned_teacher(p_student,p_discipline,p_academic_year);
         select count(*) into n from grades where faculty_number=p_student and curriculum_id=university_api.curriculum_for(p_student,p_discipline);
         if n<>1 then raise_application_error(-20062,'Grade does not exist; use INSERT_GRADE.'); end if;
+        require_own_grade(p_student,p_discipline,t);
         university_api.set_grade(p_student,p_discipline,p_grade,p_date,t,p_academic_year);
     exception when others then rollback to teacher_grade_change;raise;
     end;
@@ -797,15 +880,19 @@ create or replace package body teacher_grading as
         savepoint teacher_grade_change;
         lock table students,teachers,disciplines,curriculum,discipline_teachers,grades in exclusive mode nowait;
         t:=assigned_teacher(p_student,p_discipline,p_academic_year);
+        require_own_grade(p_student,p_discipline,t);
         university_api.delete_grade(p_student,p_discipline,p_academic_year);
     exception when others then rollback to teacher_grade_change;raise;
     end;
     procedure read_grades(p_result out sys_refcursor,p_academic_year number default null) is t number;
     begin
         t:=current_teacher_id;
-        open p_result for select r.* from v_academic_report r
-        where exists(select 1 from discipline_teachers dt where dt.curriculum_id=r.curriculum_id and dt.teacher_id=t and dt.academic_year=r.academic_year)
-        and (p_academic_year is null or r.academic_year=p_academic_year)
+        open p_result for select r.faculty_number,r.student_name,r.student_email,r.specialty_name,r.study_year_no,r.year_label,
+          r.discipline_name,r.semester_no,r.teacher_count,r.teacher_name,r.academic_title,r.teacher_phone,r.teacher_email,
+          r.grade_value,r.grade_label,r.grade_date,r.is_passing,r.academic_year,r.academic_year_label,
+          r.grading_teacher_name,r.grading_teacher_title,r.grading_teacher_phone,r.grading_teacher_email,r.average_grade from v_academic_report r
+        join discipline_teachers permission on permission.curriculum_id=r.curriculum_id and permission.teacher_id=t and permission.academic_year=r.academic_year
+        where (p_academic_year is null or r.academic_year=p_academic_year)
         order by r.faculty_number,r.semester_no,r.discipline_name,r.discipline_id;
     end;
 end teacher_grading;
@@ -834,10 +921,11 @@ create or replace procedure student_ins(
  p_first students.first_name%type, p_middle students.middle_name%type, p_last students.last_name%type,
  p_specialty students.specialty_id%type, p_year students.study_year_no%type, p_email students.email%type,
  p_discipline1 disciplines.discipline_id%type, p_grade1 grades.grade_value%type, p_date1 grades.grade_date%type,
- p_discipline2 disciplines.discipline_id%type, p_grade2 grades.grade_value%type, p_date2 grades.grade_date%type,p_academic_year number default null
+ p_discipline2 disciplines.discipline_id%type, p_grade2 grades.grade_value%type, p_date2 grades.grade_date%type,p_academic_year number default null,p_teacher1 number default null,p_teacher2 number default null
 ) as
  l_grades university_api.t_grade_list;
 begin
+ l_grades(1).teacher_id:=p_teacher1;l_grades(2).teacher_id:=p_teacher2;
  l_grades(1).discipline_id:=p_discipline1; l_grades(1).grade_value:=p_grade1; l_grades(1).grade_date:=p_date1;l_grades(1).academic_year:=p_academic_year;
  l_grades(2).discipline_id:=p_discipline2; l_grades(2).grade_value:=p_grade2; l_grades(2).grade_date:=p_date2;l_grades(2).academic_year:=p_academic_year;
  university_api.create_student(p_number,p_first,p_middle,p_last,p_specialty,p_year,p_email,l_grades);
@@ -858,11 +946,12 @@ create or replace procedure teacher_ins(
  p_name1 disciplines.discipline_name%type, p_semester1 curriculum.semester_no%type,
  p_name2 disciplines.discipline_name%type, p_semester2 curriculum.semester_no%type,
  p_teacher_id out teachers.teacher_id%type,
- p_discipline1 out disciplines.discipline_id%type, p_discipline2 out disciplines.discipline_id%type,p_academic_year number default null
+ p_discipline1 out disciplines.discipline_id%type, p_discipline2 out disciplines.discipline_id%type,p_academic_year number default null,p_specialty number default null
 ) as
  l_disciplines university_api.t_discipline_list;
  l_ids sys.odcinumberlist;
 begin
+ l_disciplines(1).specialty_id:=p_specialty;l_disciplines(2).specialty_id:=p_specialty;
  l_disciplines(1).discipline_name:=p_name1; l_disciplines(1).semester_no:=p_semester1;l_disciplines(1).academic_year:=p_academic_year;
  l_disciplines(2).discipline_name:=p_name2; l_disciplines(2).semester_no:=p_semester2;l_disciplines(2).academic_year:=p_academic_year;
  university_api.create_teacher(p_first,p_middle,p_last,p_title,p_phone,p_email,l_disciplines,p_teacher_id,l_ids);
@@ -880,10 +969,10 @@ end;
 /
 create or replace procedure discipline_ins(
  p_name disciplines.discipline_name%type, p_semester curriculum.semester_no%type,
- p_teacher teachers.teacher_id%type, p_id out disciplines.discipline_id%type,p_academic_year number default null
+ p_teacher teachers.teacher_id%type, p_id out disciplines.discipline_id%type,p_academic_year number default null,p_specialty number default null
 ) as
 begin
- university_api.add_discipline(p_name,p_semester,p_teacher,p_id,p_academic_year);
+ university_api.add_discipline(p_name,p_semester,p_teacher,p_id,p_academic_year,p_specialty);
 end;
 /
 create or replace procedure discipline_upd(
@@ -898,7 +987,7 @@ end;
 -- Acquire the same writer locks before checking existence to avoid races.
 create or replace procedure grade_ins(
  p_number grades.faculty_number%type, p_discipline disciplines.discipline_id%type,
- p_grade grades.grade_value%type, p_date grades.grade_date%type, p_academic_year number default null
+ p_grade grades.grade_value%type, p_date grades.grade_date%type, p_academic_year number default null,p_teacher number default null
 ) as
  l_count number;
 begin
@@ -906,7 +995,7 @@ begin
  lock table students, teachers, disciplines, curriculum, discipline_teachers, grades in exclusive mode nowait;
  select count(*) into l_count from grades where faculty_number=p_number and curriculum_id=university_api.curriculum_for(p_number,p_discipline);
  if l_count<>0 then raise_application_error(-20061,'Grade already exists; use GRADE_UPD.'); end if;
- university_api.set_grade(p_number,p_discipline,p_grade,p_date,p_academic_year=>p_academic_year);
+ university_api.set_grade(p_number,p_discipline,p_grade,p_date,p_teacher,p_academic_year);
 exception when others then
  rollback to grade_procedure_change;
  raise;
@@ -914,7 +1003,7 @@ end;
 /
 create or replace procedure grade_upd(
  p_number grades.faculty_number%type, p_discipline disciplines.discipline_id%type,
- p_grade grades.grade_value%type, p_date grades.grade_date%type, p_academic_year number default null
+ p_grade grades.grade_value%type, p_date grades.grade_date%type, p_academic_year number default null,p_teacher number default null
 ) as
  l_count number;
 begin
@@ -922,7 +1011,7 @@ begin
  lock table students, teachers, disciplines, curriculum, discipline_teachers, grades in exclusive mode nowait;
  select count(*) into l_count from grades where faculty_number=p_number and curriculum_id=university_api.curriculum_for(p_number,p_discipline);
  if l_count=0 then raise_application_error(-20062,'Grade does not exist; use GRADE_INS.'); end if;
- university_api.set_grade(p_number,p_discipline,p_grade,p_date,p_academic_year=>p_academic_year);
+ university_api.set_grade(p_number,p_discipline,p_grade,p_date,p_teacher,p_academic_year);
 exception when others then
  rollback to grade_procedure_change;
  raise;
@@ -1009,16 +1098,19 @@ begin
  dbms_output.put_line('Discipline matches: '||l_count);
 end;
 /
-create or replace procedure teacher_disciplines(p_teacher teachers.teacher_id%type) as
+-- Search by meaningful contact information; no surrogate ID in the filter/output.
+create or replace procedure teacher_disciplines(p_email teachers.email%type) as
  cursor cur_disciplines is
   select d.discipline_name,sp.specialty_name,c.semester_no,dt.academic_year
-  from disciplines d join curriculum c on c.discipline_id=d.discipline_id join discipline_teachers dt on dt.curriculum_id=c.curriculum_id
-  join specialties sp on sp.specialty_id=c.specialty_id
-  where dt.teacher_id=p_teacher order by sp.specialty_name,c.semester_no,d.discipline_name,dt.academic_year;
+  from disciplines d join curriculum c on c.discipline_id=d.discipline_id
+  join discipline_teachers dt on dt.curriculum_id=c.curriculum_id
+  join specialties sp on sp.specialty_id=c.specialty_id join teachers t on t.teacher_id=dt.teacher_id
+  where upper(t.email)=upper(trim(p_email)) order by sp.specialty_name,c.semester_no,d.discipline_name,dt.academic_year;
  l_exists number;
 begin
- select count(*) into l_exists from teachers where teacher_id=p_teacher;
- if l_exists=0 then raise_application_error(-20045,'Teacher not found.'); end if;
+ select count(*) into l_exists from teachers where upper(email)=upper(trim(p_email));
+ if l_exists=0 then raise_application_error(-20045,'Teacher not found.');end if;
+ if l_exists>1 then raise_application_error(-20177,'Teacher email is ambiguous. Correct contact data.');end if;
  for r in cur_disciplines loop
   dbms_output.put_line(r.discipline_name||' | semester '||r.semester_no||' | '||r.specialty_name||' | academic year '||r.academic_year||'/'||(r.academic_year+1));
  end loop;
@@ -1045,7 +1137,7 @@ after insert on grades
 for each row
 begin
  dbms_output.put_line('AFTER INSERT: student='||:new.faculty_number||
-  ', academic_year='||:new.academic_year||', curriculum='||:new.curriculum_id||', grade='||:new.grade_value||' (transaction pending)');
+  ', academic_year='||:new.academic_year||', grade='||:new.grade_value||' (transaction pending)');
 end;
 /
 
