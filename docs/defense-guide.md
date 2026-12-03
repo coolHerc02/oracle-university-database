@@ -4,32 +4,32 @@ CREATE TABLE е DDL за създаване на структурата. В CRUD
 Проектът има и 11 CREATE TABLE дефиниции, и INSERT/SELECT/UPDATE/DELETE за всички 11 таблици.
 Наличните таблици не се създават повторно при демонстрацията.
 
-1. Отвори SQL Developer и връзката UNIVERSITY_PROJECT. Приключи собствените непотвърдени редакции с COMMIT или ROLLBACK.
+1. Отвори SQL Developer и връзката UNIVERSITY_PROJECT. За най-ясно представяне отвори отделен worksheet. Демонстрациите са проверени и с по-ранна непотвърдена работа; инсталационните DDL файлове се изпълняват в отделна сесия.
 2. Покажи models/university.dmd: Relational_1, после Logical. Обясни CURRICULUM и учебната година в назначенията.
 3. Отвори sql/01_schema.sql, намери CREATE TABLE за избрана таблица и покажи полетата, PK, FK, UNIQUE и CHECK. Не изпълнявай целия schema файл върху готовата база.
 4. Отвори sql/29_defense_demo.sql и натисни F5. PART_1 извежда действителния CREATE TABLE на всяка таблица чрез DBMS_METADATA.GET_DDL. PART_2 изпълнява 44 реални CRUD операции и 56 проверки.
 5. В Script Output намери PASS: <таблица> C, R, U и D. В sql/18_crud_all_tables.sql намери съответния коментиран блок, за да покажеш точния код.
 6. Покажи 11-те съобщения за възстановени редове/полета след ROLLBACK и CRUD_ALL_TABLES_PASSED.
-7. Изпълни sql/28_academic_year_demo.sql с F5. Покажи стария преподавател през 2025/2026 и друг преподавател през 2026/2027, без пренаписване на историческите оценки.
+7. Изпълни sql/28_academic_year_demo.sql с F5. Покажи новото назначение към две дисциплини през 2030/2031, без пренаписване на историческите оценки.
 8. За въпроси по защитата покажи results/teacher-authorization.txt и sql/27_academic_year_validation.sql. При преподавателски вход използвай само TEACHER_GRADING.
 
 ## Покритие по таблици
 
-| Таблица | CREATE TABLE | INSERT / Create | SELECT / Read | UPDATE | DELETE |
-|---|---|---|---|---|---|
-| SPECIALTIES | [DDL](../sql/01_schema.sql#L27) | INSERT | SELECT | UPDATE | DELETE |
-| ACADEMIC_TITLES | [DDL](../sql/01_schema.sql#L36) | INSERT | SELECT | UPDATE | DELETE |
-| STUDY_YEARS | [DDL](../sql/01_schema.sql#L45) | INSERT | SELECT | UPDATE | DELETE |
-| SEMESTERS | [DDL](../sql/01_schema.sql#L54) | INSERT | SELECT | UPDATE | DELETE |
-| GRADE_SCALE | [DDL](../sql/01_schema.sql#L66) | INSERT | SELECT | UPDATE | DELETE |
-| STUDENTS | [DDL](../sql/01_schema.sql#L82) | create_student / student_ins | SELECT | update_student / student_upd | delete_student |
-| TEACHERS | [DDL](../sql/01_schema.sql#L99) | create_teacher_for_disciplines | SELECT | update_teacher / teacher_upd | delete_teacher |
-| DISCIPLINES | [DDL](../sql/01_schema.sql#L116) | add_discipline | SELECT | update_discipline | delete_discipline |
-| CURRICULUM | [DDL](../sql/01_schema.sql#L124) | add_curriculum | SELECT | update_curriculum | delete_curriculum |
-| DISCIPLINE_TEACHERS | [DDL](../sql/01_schema.sql#L137) | assign_teacher → assign_curriculum_teacher | SELECT | replace_teacher → replace_curriculum_teacher | unassign_teacher → unassign_curriculum_teacher |
-| GRADES | [DDL](../sql/01_schema.sql#L147) | grade_ins → set_grade | SELECT | grade_upd → set_grade | delete_grade |
+| Таблица | INSERT / C | SELECT / R | UPDATE / U | DELETE / D |
+|---|---|---|---|---|
+| SPECIALTIES | specialty_ins | list_specialties | specialty_upd | specialty_del |
+| ACADEMIC_TITLES | academic_title_ins | list_academic_titles | academic_title_upd | academic_title_del |
+| STUDY_YEARS | study_year_ins | list_study_years | study_year_upd | study_year_del |
+| SEMESTERS | semester_ins | list_semesters | semester_upd | semester_del |
+| GRADE_SCALE | grade_scale_ins | list_grade_scale | grade_scale_upd | grade_scale_del |
+| STUDENTS | student_ins | list_students | student_upd | student_del |
+| TEACHERS | teacher_ins / teacher_curricula_ins | list_teachers | teacher_upd | teacher_del |
+| DISCIPLINES | discipline_ins | list_disciplines | discipline_upd | discipline_del |
+| CURRICULUM | curriculum_ins | list_curriculum | curriculum_upd | curriculum_del |
+| DISCIPLINE_TEACHERS | discipline_teacher_ins | list_teaching_assignments | discipline_teacher_upd | discipline_teacher_del |
+| GRADES | grade_ins | list_grades | grade_upd | grade_del |
 
-При петте справочника CRUD е директен DML. При шестте основни таблици се използват процедури/пакет, защото те пазят бизнес правилата. Извикването на процедурата води до действителен INSERT/UPDATE/DELETE в пакета; този SQL се вижда в sql/02_programs.sql.
+Всички таблици вече имат отделни записващи процедури. Пълната PL/SQL демонстрация е 38, кратката - 39.
 
 За GRADE_SCALE всички допустими стойности 2-6 вече съществуват. Демонстрацията временно освобождава 6 чрез savepoint, изпълнява четирите операции и възстановява скалата и оценките; ограниченията не се изключват.
 Създаването на студент включва две оценки; създаването на преподавател - поне две дисциплини. Изтриването на трета оценка е показано така, че да останат необходимите две.
@@ -85,3 +85,6 @@ exec list_grades(p_faculty_number=>'00010001',p_academic_year=>2025);
 Има 91 нови Oracle проверки, 57 проверки за съответствие на заявка и курсор и отделна проверка на преподавателските права. Списъците са за UNIVERSITY_PROJECT; ограничените преподавателски входове продължават да използват TEACHER_GRADING. Примерните извиквания и SELECT заявките не променят данните. 36 използва временен справочен запис за тест и го връща с ROLLBACK.
 
 Точните заявки се поддържат на едно място в scripts/Build-Table-Cursor-SQL.py, който генерира 33-36. Validate-Table-Cursor-SQL.py сравнява колоните, JOIN, WHERE и ORDER BY на всяка двойка. Резултатите са в [проверки](../results/table-cursor-validation.txt), [изход от процедурите](../results/table-cursor-demo.txt) и [сравнение на данните](../results/table-cursor-data-preservation.txt).
+
+
+За защитата от 03.12.2026 отвори [подробното PL/SQL ръководство](plsql-completion.md): 49 процедури, годишен минимум, забрана за чужда корекция и 84 транзакционни проверки. [Бъдещи подобрения](todo.md).
