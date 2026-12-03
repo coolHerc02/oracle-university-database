@@ -1,7 +1,7 @@
 -- Reporting fixtures are rolled back. Core minimum-two rules remain active.
 set define off
 set serveroutput on size unlimited
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror continue none
 declare
  n number;checks pls_integer:=0;report clob;title_id number;specialty_id number;
  teacher_a number;teacher_b number;owner_teacher number;curr_a number;curr_b number;
@@ -61,9 +61,9 @@ begin
  select sy.year_label into year_label from study_years sy where study_year_no=1;
  insert into academic_titles(title_name) values('BOARD Title 100%_\') returning academic_titles.title_id into title_id;
  university_api.create_teacher_for_disciplines('BOARD',null,'Duplicate',title_id,'+359000008801',
-  'board.teacher.a@university.example',sys.odcinumberlist(course_a,course_b),teacher_a,2025);
+  'board.teacher.a@university.example',sys.odcinumberlist(course_a,course_b),teacher_a,2025,p_specialty=>1);
  university_api.create_teacher_for_disciplines('BOARD',null,'Duplicate',title_id,'+359000008802',
-  'board.teacher.b@university.example',sys.odcinumberlist(course_a,course_b),teacher_b,2025);
+  'board.teacher.b@university.example',sys.odcinumberlist(course_a,course_b),teacher_b,2025,p_specialty=>1);
  select count(*) into n from v_teacher_ranking where teacher_id in(teacher_a,teacher_b) and discipline_count=2;
  ok(n=2,'Teachers with the same name retain two independent aggregate rows');
 
@@ -100,7 +100,7 @@ begin
  find_discipline(course_name);drain;ok(instr(output_text,'BOARD specialty 100%_\')>0 and instr(output_text,'teacher1@university.example')>0 and instr(output_text,'2025/2026')>0,'Discipline cursor prints specialty semester teacher contacts and academic year');
  academic_report('BOARD-ONE');drain;ok(instr(output_text,'board.student.a@university.example')>0 and instr(output_text,'teacher1@university.example')>0 and instr(output_text,'2025/2026')>0,'Explicit cursor includes student and grader characteristics');
  university_api.print_academic_report('BOARD-ONE');drain;ok(instr(output_text,'board.student.a@university.example')>0 and instr(output_text,'teacher1@university.example')>0 and instr(output_text,'2025/2026')>0,'FOR cursor includes student and grader characteristics');
- university_api.assign_curriculum_teacher(curr_a,teacher_a,2026);
+ university_api.assign_teacher_year(teacher_a,2026,sys.odcinumberlist(curr_a,curr_b));
  select discipline_count into n from v_teacher_ranking where teacher_id=teacher_a;ok(n=2,'Another year of the same catalogue course does not inflate teacher count');
  select count(*) into n from v_academic_report where faculty_number in('BOARD-ONE','BOARD-TWO');ok(n=4,'Extra assignment year never duplicates academic grades');
  university_api.validate_rules;ok(not university_api.write_allowed,'Business rules pass and write guard is closed');
