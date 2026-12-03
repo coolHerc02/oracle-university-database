@@ -1,4 +1,5 @@
 set define off
+whenever sqlerror continue none
 set long 1000000
 set longchunksize 32767
 set serveroutput on
@@ -37,6 +38,8 @@ begin
  university_api.rename_student_number('00010001','DEMO-00010001');
  university_api.print_academic_report('DEMO-00010001');
 
+ l_grades(1).teacher_id:=1;l_grades(2).teacher_id:=1;
+ l_grades(1).academic_year:=2025;l_grades(2).academic_year:=2025;
  l_grades(1).discipline_id := l_id; l_grades(1).grade_value := 4;
  l_grades(1).grade_date := date '2026-06-15';
  select min(discipline_id) into l_grades(2).discipline_id from disciplines
@@ -44,13 +47,11 @@ begin
  l_grades(2).grade_value := 5; l_grades(2).grade_date := date '2026-06-16';
  university_api.create_student('DEMO-NEW',unistr('\0414\0435\043c\043e'),null,unistr('\0421\0442\0443\0434\0435\043d\0442'),1,1,
                                'demo@university.example',l_grades);
+exception when others then rollback to demonstration_start;raise;
 end;
 /
-select faculty_number,student_name,email from (
- select faculty_number,student_name,student_email email from v_academic_report
-) where faculty_number in ('DEMO-00010001','DEMO-NEW')
-group by faculty_number,student_name,email
-order by faculty_number;
+select faculty_number,student_name,student_email email from v_student_averages
+where faculty_number in ('DEMO-00010001','DEMO-NEW') order by faculty_number;
 rollback to demonstration_start;
 exec university_api.validate_rules;
 prompt CORRECTION_DEMONSTRATION_ROLLED_BACK_OK
