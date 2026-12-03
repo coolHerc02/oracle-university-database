@@ -2,7 +2,7 @@
 <Entity class="oracle.dbtools.crest.model.design.logical.Entity" directorySegmentName="seg_0" id="08017D41-A7A4-49A6-8E6A-A64E3A314A23" name="discipline teacher">
   <createdBy>Codex</createdBy>
   <createdTime>2026-10-13 09:40:19 UTC</createdTime>
-  <commentInRDBMS>Appointment per curriculum, teacher and academic year. Keep previous years. Each teacher leads at least TWO distinct disciplines overall; repeated years do not count twice.</commentInRDBMS>
+  <commentInRDBMS>Appointment per curriculum, teacher and academic year. Keep previous years. Each active teacher/year needs at least TWO DISTINCT catalogue disciplines. The same discipline in different specialties counts once per year.</commentInRDBMS>
   <generatorID>482E6F98-6F19-4959-94AC-F85C091ED33D</generatorID>
   <ownerDesignName>university</ownerDesignName>
   <engineerTo>

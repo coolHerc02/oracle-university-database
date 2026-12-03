@@ -3,7 +3,7 @@
   <sourceDDLFile>university_import.sql</sourceDDLFile>
   <createdBy>Codex</createdBy>
   <createdTime>2026-10-13 09:40:19 UTC</createdTime>
-  <commentInRDBMS>Appointment per curriculum, teacher and academic year. Keep previous years. Each teacher leads at least TWO distinct disciplines overall; repeated years do not count twice.</commentInRDBMS>
+  <commentInRDBMS>Appointment per curriculum, teacher and academic year. Keep previous years. Each active teacher/year needs at least TWO DISTINCT catalogue disciplines. The same discipline in different specialties counts once per year.</commentInRDBMS>
   <ownerDesignName>university</ownerDesignName>
   <importedID>D7329557-EB52-4A66-9DDA-78C2684DF908</importedID>
   <allowColumnReorder>false</allowColumnReorder>

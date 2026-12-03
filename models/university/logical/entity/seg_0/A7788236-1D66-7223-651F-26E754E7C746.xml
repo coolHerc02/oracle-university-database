@@ -2,7 +2,7 @@
 <Entity class="oracle.dbtools.crest.model.design.logical.Entity" directorySegmentName="seg_0" id="A7788236-1D66-7223-651F-26E754E7C746" name="teacher">
   <createdBy>User</createdBy>
   <createdTime>2026-10-06 10:57:01 UTC</createdTime>
-  <commentInRDBMS>Teachers. Each must lead at least two distinct disciplines after a completed operation.</commentInRDBMS>
+  <commentInRDBMS>Teachers. Each must lead at least two distinct catalogue disciplines in every academic year with appointments, after a completed operation.</commentInRDBMS>
   <generatorID>10AC015B-BD51-26AB-723A-E1DF6E978424</generatorID>
   <ownerDesignName>university</ownerDesignName>
   <engineerTo>
