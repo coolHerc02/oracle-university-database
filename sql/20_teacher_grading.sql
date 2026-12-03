@@ -27,6 +27,12 @@ create or replace package body teacher_grading as
         if n<>1 then raise_application_error(-20102,'This teacher does not teach this discipline.'); end if;
         return t;
     end;
+    procedure require_own_grade(p_student varchar2,p_discipline number,p_teacher number) is author number;
+    begin
+      select teacher_id into author from grades where faculty_number=p_student and curriculum_id=university_api.curriculum_for(p_student,p_discipline);
+      if author<>p_teacher then raise_application_error(-20176,'Only the original grading teacher may update or delete this grade.');end if;
+    exception when no_data_found then raise_application_error(-20062,'Grade does not exist.');
+    end;
     procedure insert_grade(p_student varchar2,p_discipline number,p_grade number,p_date date,p_academic_year number default null) is t number;n number;
     begin
         savepoint teacher_grade_change;
@@ -44,6 +50,7 @@ create or replace package body teacher_grading as
         t:=assigned_teacher(p_student,p_discipline,p_academic_year);
         select count(*) into n from grades where faculty_number=p_student and curriculum_id=university_api.curriculum_for(p_student,p_discipline);
         if n<>1 then raise_application_error(-20062,'Grade does not exist; use INSERT_GRADE.'); end if;
+        require_own_grade(p_student,p_discipline,t);
         university_api.set_grade(p_student,p_discipline,p_grade,p_date,t,p_academic_year);
     exception when others then rollback to teacher_grade_change;raise;
     end;
@@ -52,15 +59,19 @@ create or replace package body teacher_grading as
         savepoint teacher_grade_change;
         lock table students,teachers,disciplines,curriculum,discipline_teachers,grades in exclusive mode nowait;
         t:=assigned_teacher(p_student,p_discipline,p_academic_year);
+        require_own_grade(p_student,p_discipline,t);
         university_api.delete_grade(p_student,p_discipline,p_academic_year);
     exception when others then rollback to teacher_grade_change;raise;
     end;
     procedure read_grades(p_result out sys_refcursor,p_academic_year number default null) is t number;
     begin
         t:=current_teacher_id;
-        open p_result for select r.* from v_academic_report r
-        where exists(select 1 from discipline_teachers dt where dt.curriculum_id=r.curriculum_id and dt.teacher_id=t and dt.academic_year=r.academic_year)
-        and (p_academic_year is null or r.academic_year=p_academic_year)
+        open p_result for select r.faculty_number,r.student_name,r.student_email,r.specialty_name,r.study_year_no,r.year_label,
+          r.discipline_name,r.semester_no,r.teacher_count,r.teacher_name,r.academic_title,r.teacher_phone,r.teacher_email,
+          r.grade_value,r.grade_label,r.grade_date,r.is_passing,r.academic_year,r.academic_year_label,
+          r.grading_teacher_name,r.grading_teacher_title,r.grading_teacher_phone,r.grading_teacher_email,r.average_grade from v_academic_report r
+        join discipline_teachers permission on permission.curriculum_id=r.curriculum_id and permission.teacher_id=t and permission.academic_year=r.academic_year
+        where (p_academic_year is null or r.academic_year=p_academic_year)
         order by r.faculty_number,r.semester_no,r.discipline_name,r.discipline_id;
     end;
 end teacher_grading;
