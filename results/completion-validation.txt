@@ -1,0 +1,65 @@
+PASS: 49 standalone procedure objects are valid
+PASS: All 15 reference C/U/D procedure objects exist
+PASS: All 12 existing triggers remain enabled
+PASS: Five surrogate-key sequences; no fake sequence for natural/composite keys
+PASS: No invalid schema objects
+PASS: All constraints remain enabled and validated
+PASS: Specialty UPDATE rejects a missing row (expected -20080, actual -20080)
+PASS: Specialty DELETE rejects a missing row (expected -20080, actual -20080)
+PASS: Title UPDATE rejects a missing row (expected -20080, actual -20080)
+PASS: Title DELETE rejects a missing row (expected -20080, actual -20080)
+PASS: Study-year UPDATE rejects a missing row (expected -20080, actual -20080)
+PASS: Study-year DELETE rejects a missing row (expected -20080, actual -20080)
+PASS: Semester UPDATE rejects a missing row (expected -20080, actual -20080)
+PASS: Semester DELETE rejects a missing row (expected -20080, actual -20080)
+PASS: Grade-scale UPDATE rejects a missing row (expected -20080, actual -20080)
+PASS: Grade-scale DELETE rejects a missing row (expected -20080, actual -20080)
+PASS: Referenced specialty cannot be deleted (expected -2292, actual -2292)
+PASS: Referenced title cannot be deleted (expected -2292, actual -2292)
+PASS: Referenced study year cannot be deleted (expected -2292, actual -2292)
+PASS: Referenced semester cannot be deleted (expected -2292, actual -2292)
+PASS: Referenced grade value cannot be deleted (expected -2292, actual -2292)
+PASS: Reference procedure rejects a fractional grade value (expected -2290,
+actual -2290)
+PASS: Passing flag must agree with the grade value (expected -2290, actual
+-2290)
+PASS: Semester procedure enforces year/term formula (expected -2290, actual
+-2290)
+PASS: Study year must be an integer (expected -2290, actual -2290)
+PASS: Blank specialty is rejected (expected -2290, actual -2290)
+PASS: Specialty BEFORE INSERT assigns a key through its standalone procedure
+PASS: Duplicate specialty name is rejected (expected -1, actual -1)
+PASS: Title BEFORE INSERT assigns a key through its standalone procedure
+PASS: Catalogue-only helper rejects ambiguous specialty (expected -20173, actual
+-20173)
+PASS: Creating a curriculum requires an explicit specialty (expected -20173,
+actual -20173)
+PASS: New grade requires an explicit author when co-teachers exist (expected
+-20174, actual -20174)
+PASS: Composite FK still rejects an unassigned author for a new grade (expected
+-2291, actual -2291)
+PASS: Owner API also refuses to transfer an existing grade to a co-teacher
+(expected -20176, actual -20176)
+PASS: Single first course in a new year is rejected (expected -20175, actual
+-20175)
+PASS: Same catalogue discipline in two specialties counts only once per year
+(expected -20175, actual -20175)
+PASS: Atomic year assignment accepts two different catalogue disciplines
+PASS: Cannot leave one discipline in an active teacher-year (expected -20175,
+actual -20175)
+PASS: Unused teacher-year can be removed as one bundle
+PASS: Year bundle never removes historical appointments
+PASS: Every stored active teacher-year satisfies the new minimum
+PASS: Exactly one approved fictional appointment added to the previous 53
+PASS: All 64 grades retained
+PASS: Administrator omission preserves the existing grading author
+PASS: Academic REF CURSOR has 24 explicit presentation columns
+PASS: Surrogate IDs hidden; faculty number retained as an allowed natural
+identifier
+PASS: REF CURSOR still returns exactly the four student grades
+PASS: All grade rows, dates and authors restored
+PASS: All appointment rows restored
+PASS: Write guard closed after successes and failures
+COMPLETION_VALIDATION_PASSED: 50 checks
+
+PL/SQL procedure successfully completed.
