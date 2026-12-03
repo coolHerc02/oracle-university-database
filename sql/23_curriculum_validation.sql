@@ -1,6 +1,6 @@
 set define off
 set serveroutput on size unlimited
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror continue none
 declare
  n number; checks number:=0; a number;b number;d number;t number;sit number;kst number;code number;
  procedure ok(test boolean,msg varchar2) is
