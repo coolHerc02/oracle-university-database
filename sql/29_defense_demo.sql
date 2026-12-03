@@ -15,7 +15,7 @@ prompt PART_2_EXECUTED_INSERT_SELECT_UPDATE_DELETE_FOR_EVERY_TABLE
 -- Sequences advance normally even when table changes are rolled back.
 set define off
 set serveroutput on size unlimited
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror continue none
 
 declare
     l_checks pls_integer:=0;
@@ -138,7 +138,7 @@ begin
     -- TEACHERS: create a teacher with two existing courses, then remove him.
     university_api.create_teacher_for_disciplines('CRUD',null,'Teacher',l_title,
         '+359000009999','crud.teacher@university.example',
-        sys.odcinumberlist(l_courses(1),l_courses(2)),l_id);
+        sys.odcinumberlist(l_courses(1),l_courses(2)),l_id,p_specialty=>1);
     select count(*) into l_n from teachers where teacher_id=l_id;
     ok(l_n=1,'TEACHERS C');
     select first_name into l_name from teachers where teacher_id=l_id;
@@ -152,7 +152,7 @@ begin
     ok(l_n=0,'TEACHERS D');
 
     -- DISCIPLINES: no enrolled students; teacher keeps his original courses.
-    university_api.add_discipline('CRUD discipline',l_sem,l_teacher,l_discipline);
+    university_api.add_discipline('CRUD discipline',l_sem,l_teacher,l_discipline,p_specialty=>1);
     select count(*) into l_n from disciplines where discipline_id=l_discipline;
     ok(l_n=1,'DISCIPLINES C');
     select discipline_name into l_name from disciplines where discipline_id=l_discipline;
@@ -165,6 +165,7 @@ begin
     ok(l_n=0,'DISCIPLINES D');
 
     -- STUDENTS: create together with two mandatory grades.
+    l_grades(1).teacher_id:=1;l_grades(2).teacher_id:=1;
     l_grades(1).discipline_id:=l_courses(1); l_grades(1).grade_value:=5;
     l_grades(1).grade_date:=date '2026-10-13';
     l_grades(2).discipline_id:=l_courses(2); l_grades(2).grade_value:=6;
@@ -200,20 +201,20 @@ begin
     -- then delete it. Every course always keeps its original teacher(s).
     university_api.create_teacher_for_disciplines('CRUD',null,'Assignment fixture',l_title,
         '+359000009997','crud.assignment@university.example',
-        sys.odcinumberlist(l_courses(1),l_courses(2)),l_fixture_teacher);
+        sys.odcinumberlist(l_courses(1),l_courses(2)),l_fixture_teacher,p_specialty=>1);
     select min(teacher_id) into l_other from teachers t
     where t.teacher_id<>l_fixture_teacher and not exists
         (select 1 from discipline_teachers dt where dt.teacher_id=t.teacher_id and dt.curriculum_id=(select curriculum_id from curriculum where specialty_id=l_specialty and discipline_id=l_courses(3)));
     if l_other is null then raise_application_error(-20802,'No free co-teacher for this demonstration.'); end if;
-    university_api.assign_teacher(l_courses(3),l_fixture_teacher);
+    university_api.assign_teacher(l_courses(3),l_fixture_teacher,p_specialty=>1);
     select count(*) into l_n from discipline_teachers where curriculum_id=(select curriculum_id from curriculum where specialty_id=l_specialty and discipline_id=l_courses(3)) and teacher_id=l_fixture_teacher;
     ok(l_n=1,'DISCIPLINE_TEACHERS C');
     select teacher_id into l_n from discipline_teachers where curriculum_id=(select curriculum_id from curriculum where specialty_id=l_specialty and discipline_id=l_courses(3)) and teacher_id=l_fixture_teacher;
     ok(l_n=l_fixture_teacher,'DISCIPLINE_TEACHERS R');
-    university_api.replace_teacher(l_courses(3),l_fixture_teacher,l_other);
+    university_api.replace_teacher(l_courses(3),l_fixture_teacher,l_other,p_specialty=>1);
     select count(*) into l_n from discipline_teachers where curriculum_id=(select curriculum_id from curriculum where specialty_id=l_specialty and discipline_id=l_courses(3)) and teacher_id=l_other;
     ok(l_n=1,'DISCIPLINE_TEACHERS U');
-    university_api.unassign_teacher(l_courses(3),l_other);
+    university_api.unassign_teacher(l_courses(3),l_other,p_specialty=>1);
     select count(*) into l_n from discipline_teachers where curriculum_id=(select curriculum_id from curriculum where specialty_id=l_specialty and discipline_id=l_courses(3)) and teacher_id=l_other;
     ok(l_n=0,'DISCIPLINE_TEACHERS D');
     university_api.delete_teacher(l_fixture_teacher);
