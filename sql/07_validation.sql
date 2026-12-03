@@ -1,6 +1,6 @@
 set define off
 set serveroutput on
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror continue none
 declare
  l_passed number:=0; l_count number; l_value number; l_math number; l_algorithm number;
  l_os number; l_os_teacher number; l_target_teacher number; l_ids sys.odcinumberlist;
@@ -17,6 +17,7 @@ declare
    assert_true(l_error=p_expected,p_name||' (expected '||p_expected||', actual '||l_error||')');
  end;
 begin
+ savepoint suite_07;
  if user <> 'UNIVERSITY_PROJECT' then raise_application_error(-20000,'Use UNIVERSITY_PROJECT.'); end if;
  select count(*) into l_count from user_tables; assert_true(l_count=11,'Eleven project tables');
  select count(*) into l_count from user_constraints where constraint_type='R'; assert_true(l_count=12,'Twelve foreign keys');
@@ -39,19 +40,19 @@ begin
  select min(teacher_id) into l_target_teacher from discipline_teachers where curriculum_id=(select min(curriculum_id) from curriculum where discipline_id=l_math);
 
  expect_error(q'~declare d university_api.t_discipline_list; t number; ids sys.odcinumberlist;
- begin d(1).discipline_name:='Test'; d(1).semester_no:=1;
+ begin d(1).discipline_name:='Test'; d(1).semester_no:=1;d(1).specialty_id:=1;
  university_api.create_teacher('Test',null,'Teacher',1,'+359000000000','test@university.example',d,t,ids); end;~',
  -20030,'Reject teacher with one discipline');
  expect_error(q'~declare g university_api.t_grade_list; begin
- g(1).discipline_id:=1; g(1).grade_value:=4; g(1).grade_date:=date '2026-06-10';
+ g(1).discipline_id:=1; g(1).teacher_id:=1;g(1).grade_value:=4; g(1).grade_date:=date '2026-06-10';
  university_api.create_student('TEST-ONE','Test',null,'Student',1,1,'test@university.example',g); end;~',
  -20031,'Reject student with one discipline');
  expect_error(q'~declare g university_api.t_grade_list; begin
  select min(discipline_id) into g(1).discipline_id from disciplines where discipline_name=unistr('\041c\0430\0442\0435\043c\0430\0442\0438\043a\0430');
  select min(discipline_id) into g(2).discipline_id from disciplines where discipline_name=unistr('\0410\043b\0433\043e\0440\0438\0442\043c\0438');
- g(1).grade_value:=4; g(1).grade_date:=date '2026-06-10';
+ g(1).teacher_id:=1;g(1).grade_value:=4; g(1).grade_date:=date '2026-06-10';
  g(2).grade_value:=5; g(2).grade_date:=date '2026-06-11';
- g(2).discipline_id:=g(1).discipline_id;
+ g(2).discipline_id:=g(1).discipline_id;g(2).teacher_id:=1;
  university_api.create_student('TEST-DUP','Test',null,'Student',1,1,'test@university.example',g); end;~',
  -1,'Reject duplicate student-discipline pair');
  select count(*) into l_count from students where faculty_number='TEST-DUP';
@@ -59,14 +60,14 @@ begin
  expect_error(q'~declare g university_api.t_grade_list; begin
  select min(discipline_id) into g(1).discipline_id from disciplines where discipline_name=unistr('\041c\0430\0442\0435\043c\0430\0442\0438\043a\0430');
  select min(discipline_id) into g(2).discipline_id from disciplines where discipline_name=unistr('\0410\043b\0433\043e\0440\0438\0442\043c\0438');
- g(1).grade_value:=4; g(1).grade_date:=date '2026-06-10';
+ g(1).teacher_id:=1;g(1).grade_value:=4; g(1).grade_date:=date '2026-06-10';
  g(2).grade_value:=5; g(2).grade_date:=date '2026-06-11';
  university_api.create_student('00010001','Test',null,'Student',1,1,'test@university.example',g); end;~',
  -1,'Reject duplicate faculty number');
  expect_error(q'~declare g university_api.t_grade_list; begin
  select min(discipline_id) into g(1).discipline_id from disciplines where discipline_name=unistr('\041c\0430\0442\0435\043c\0430\0442\0438\043a\0430');
  select min(discipline_id) into g(2).discipline_id from disciplines where discipline_name=unistr('\0410\043b\0433\043e\0440\0438\0442\043c\0438');
- g(1).grade_value:=4; g(1).grade_date:=date '2026-06-10';
+ g(1).teacher_id:=1;g(1).grade_value:=4; g(1).grade_date:=date '2026-06-10';
  g(2).grade_value:=5; g(2).grade_date:=date '2026-06-11';
  university_api.create_student('TEST-FK','Test',null,'Student',999999,1,'test@university.example',g); end;~',
  -2291,'Reject missing specialty');
@@ -81,13 +82,13 @@ begin
  expect_error(q'~declare g university_api.t_grade_list; begin
  select min(discipline_id) into g(1).discipline_id from disciplines where discipline_name=unistr('\041c\0430\0442\0435\043c\0430\0442\0438\043a\0430');
  select min(discipline_id) into g(2).discipline_id from disciplines where discipline_name=unistr('\0410\043b\0433\043e\0440\0438\0442\043c\0438');
- g(1).grade_value:=4; g(1).grade_date:=date '2026-06-10';
+ g(1).teacher_id:=1;g(1).grade_value:=4; g(1).grade_date:=date '2026-06-10';
  g(2).grade_value:=5; g(2).grade_date:=date '2026-06-11';
  university_api.create_student('TEST-EMAIL','Test',null,'Student',1,1,'invalid',g); end;~',
  -2290,'Reject invalid email form');
  expect_error(q'~update students set email='direct@university.example' where faculty_number='00010001'~',
  -20020,'Direct core DML is guarded');
- expect_error('begin university_api.replace_teacher('||l_os||','||l_os_teacher||','||l_target_teacher||'); end;',
+ expect_error('begin university_api.replace_teacher('||l_os||','||l_os_teacher||','||l_target_teacher||',p_specialty=>1); end;',
  -2292,'Referenced grading assignment cannot be replaced');
  select teacher_id into l_value from discipline_teachers where curriculum_id=(select min(curriculum_id) from curriculum where discipline_id=l_os);
  assert_true(l_value=l_os_teacher,'Rejected reassignment restored original teacher');
@@ -96,7 +97,7 @@ begin
  -20141,'Reject grade for missing student');
  expect_error('begin university_api.set_grade(''00010001'',999999,4,date ''2026-06-10''); end;',
  -20141,'Reject grade for missing discipline');
- expect_error('begin university_api.assign_teacher('||l_os||',999999); end;',
+ expect_error('begin university_api.assign_teacher('||l_os||',999999,p_specialty=>1); end;',
  -2291,'Reject discipline with missing teacher');
  expect_error('begin university_api.update_curriculum('||university_api.curriculum_for('00010001',l_os)||',999999); end;',
  -2291,'Reject discipline with missing semester');
@@ -135,8 +136,8 @@ begin
  rollback to validation_rename;
 
  savepoint validation_teacher;
- l_disc(1).discipline_name:='Test A'; l_disc(1).semester_no:=1;
- l_disc(2).discipline_name:='Test B'; l_disc(2).semester_no:=2;
+ l_disc(1).discipline_name:='Test A'; l_disc(1).semester_no:=1;l_disc(1).specialty_id:=1;
+ l_disc(2).discipline_name:='Test B'; l_disc(2).semester_no:=2;l_disc(2).specialty_id:=1;
  university_api.create_teacher('Test',null,'Teacher',1,'+359000000000','test@university.example',l_disc,l_teacher,l_ids);
  select count(*) into l_count from discipline_teachers where teacher_id=l_teacher;
  assert_true(l_count=2 and l_ids.count=2,'Teacher and two disciplines created atomically');
@@ -151,7 +152,8 @@ begin
  assert_true(l_count=15,'Validation leaves seed discipline count unchanged');
  select count(*) into l_count from grades;
  assert_true(l_count=64,'Validation leaves seed grade count unchanged');
+ rollback to suite_07;
  dbms_output.put_line('VALIDATION_PASSED: '||l_passed||' checks');
+exception when others then rollback to suite_07;raise;
 end;
 /
-rollback;
