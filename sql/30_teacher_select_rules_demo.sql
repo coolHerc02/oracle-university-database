@@ -2,7 +2,7 @@
 set define off
 set serveroutput on size unlimited
 set linesize 420
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror continue none
 
 prompt KEYWORD_IN_RELATED_OBJECT_TITLE
 -- Professor is a title, just as Manager is a position on the board.
