@@ -211,18 +211,18 @@ comment on table study_years is 'Permitted current study years and their display
 comment on table semesters is 'Global semester number and its study year/term mapping.';
 comment on table grade_scale is 'Bulgarian integer grade scale 2-6 with labels and passing status.';
 comment on table students is 'Students. Each must have grades in at least two distinct disciplines after a completed operation.';
-comment on table teachers is 'Teachers. Each must lead at least two distinct disciplines after a completed operation.';
+comment on table teachers is 'Teachers. Each must lead at least two distinct catalogue disciplines in every academic year with appointments, after a completed operation.';
 comment on table disciplines is 'Course catalogue. Semester belongs to the specialty curriculum, not to this catalogue.';
 comment on table curriculum is 'One course in a specialty curriculum and its semester. Each entry has one or more assigned teachers.';
-comment on table discipline_teachers is 'Teaching assignments per specialty curriculum entry. Composite PK prevents duplicate pairs. Each curriculum entry has a teacher; each teacher leads at least two distinct catalogue disciplines.';
-comment on table grades is 'One mandatory grade and date for every recorded student-discipline pair. Corrections use UPDATE.';
+comment on table discipline_teachers is 'Teaching assignments per curriculum, teacher and academic year. Composite PK prevents duplicate triples. Every active teacher-year has two distinct catalogue disciplines.';
+comment on table grades is 'One current grade and date per student-curriculum. Corrections use UPDATE and retain the original author; a co-teacher cannot change or delete it.';
 
 comment on column students.faculty_number is 'Text identifier preserving leading zeroes and letters.';
 comment on column students.middle_name is 'Optional middle or patronymic name.';
 comment on column teachers.phone is 'Text phone number preserving prefix, plus sign and leading zeroes.';
 comment on column semesters.term_no is 'First or second semester within the study year.';
 comment on column grades.grade_date is 'Date of the examination/grade.';
-comment on column grades.teacher_id is 'Responsible grading teacher. Must be assigned to the same discipline. Teacher sessions derive this identity from SESSION_USER.';
+comment on column grades.teacher_id is 'Original grading author. Assignment must match curriculum and academic year. Corrections retain the author; co-teachers cannot update or delete this grade. Teacher identity comes from SESSION_USER.';
 comment on column grade_scale.is_passing is '0 for grade 2; 1 for grades 3 through 6.';
 
 prompt UNIVERSITY_SCHEMA_READY
